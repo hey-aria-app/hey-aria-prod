@@ -380,6 +380,43 @@ async function changes(was, cal0, now, A) {
   }
   return { list: L || [], ...L ? {} : { unknown: true } };
 }
+export const MANY = "hey-aria-course/4";
+export async function courseParts(file, A, say = () => {
+}) {
+  let zip, j;
+  try {
+    zip = await openZip(file);
+    j = JSON.parse(await zip.text("course.json"));
+  } catch (e) {
+    return null;
+  }
+  if (!j || j.format !== MANY) return null;
+  const L = j.courses, names = [...zip.files.keys()].filter((n) => n !== "course.json");
+  odd(Array.isArray(L) && L.length > 1 && L.length <= 12 && new Set(L).size === L.length && L.every((n) => text(n, 120) && /^[^/\\<>]+\.aria$/i.test(n)), "the list of courses");
+  if (!L.every((n) => zip.files.has(n))) stop("damaged", "a course is not there");
+  odd(names.length === L.length, "a file that does not belong");
+  if (!A.dry && navigator.storage && navigator.storage.estimate) {
+    const q = await navigator.storage.estimate();
+    if (q.quota && q.quota - q.usage < file.size * 1.1) throw new Say(`There is too little free space on this device: these ${L.length} courses need ${A.MBS(file.size)}.`);
+  }
+  const out = [];
+  for (const [i, n] of L.entries()) {
+    let f;
+    try {
+      f = new File([await zip.piece(n)], n);
+    } catch (e) {
+      stop("damaged", n);
+    }
+    try {
+      const r = await openCourse(f, { ...A, dry: true }, (p) => say((i + p) / L.length));
+      out.push(Object.assign(f, { code: r.code }));
+    } catch (e) {
+      throw e.say ? new Say(`${n.slice(0, -5)}, one of its ${L.length} courses: ${e.say}`, e.message) : e;
+    }
+    say((i + 1) / L.length);
+  }
+  return out;
+}
 export async function openCourse(file, A, say = () => {
 }) {
   const { store } = A, added = () => store.get("aria-added", []);

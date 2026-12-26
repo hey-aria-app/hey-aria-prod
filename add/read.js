@@ -42,7 +42,12 @@ export async function openZip(blob) {
     if (f.how !== 8) throw new Error("file");
     return new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
   };
-  return { size: blob.size, files, bytes, text: async (name) => new TextDecoder().decode(await bytes(name)) };
+  const piece = async (name) => {
+    const [f, b] = await raw(name);
+    if (f.how !== 0 || b.size !== f.size) throw new Error("file");
+    return b;
+  };
+  return { size: blob.size, files, bytes, piece, text: async (name) => new TextDecoder().decode(await bytes(name)) };
 }
 const xml1 = (t) => new DOMParser().parseFromString(t, "text/xml"), broken = (d) => d.getElementsByTagName("parsererror").length > 0;
 const xml = (t) => {

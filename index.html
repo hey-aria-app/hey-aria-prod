@@ -5918,11 +5918,12 @@ async function sttSave() {
 const KEYMIC = "Or tap the box and use the microphone key on your keyboard.";
 function put(txt, spoken) {
   const i = BOX().i, had = spoken && i.value.endsWith(spoken) ? i.value.slice(0, i.value.length - spoken.length) : i.value;
-  const t = txt.trim();
+  const t = heard(txt.trim());
   i.value = (had.trim() ? had.trim() + " " : "") + t;
   i.dispatchEvent(new Event("input", { bubbles: true }));
   return t;
 }
+const heard = (t) => t.replace(/\b(the|a|an|my|this|that|your|our|one|make-?up|miss|missed) quits\b/gi, "$1 quiz");
 function joined(results) {
   let out = "";
   for (const r of results) {
@@ -8778,19 +8779,34 @@ async function courseNext(older) {
   const f = older || CQ.shift();
   if (!f) return courseDone();
   CB.busy = true;
-  const nth = CN > 1 ? `File ${CN - CQ.length} of ${CN}. ` : "";
+  let last = 0;
+  const nth = CN > 1 ? `${f.code ? "Course" : "File"} ${CN - CQ.length} of ${CN}. ` : "";
   CB.say = nth + "Looking at the file…";
   cboxDraw();
-  let last = 0;
   try {
-    const m = await import("./add/open.js"), r = await m.openCourse(f, { store, open: ME.box || "", realDate, older: !!older, now: nowAt(), here: PK.courses, weeks1: (c) => modsOf(c).map((x) => x.cal && x.cal.w1), MBS }, (p) => {
+    const m = await import("./add/open.js"), A = { store, open: ME.box || "", realDate, older: !!older, now: nowAt(), here: PK.courses, weeks1: (c) => modsOf(c).map((x) => x.cal && x.cal.w1), MBS };
+    if (!f.code) {
+      const L = await m.courseParts(f, A, (p) => {
+        const n = Math.floor(100 * p);
+        if (n > last) {
+          last = n;
+          CBOX.querySelector(".cbs").textContent = `${nth}This file holds several courses. Checking them: ${n}%`;
+        }
+      });
+      if (L) {
+        CQ.unshift(...L);
+        CN += L.length - 1;
+        return courseNext();
+      }
+    }
+    const r = await m.openCourse(f, A, (p) => {
       const n = Math.floor(100 * p);
       if (n > last) {
         last = n;
         CBOX.querySelector(".cbs").textContent = `${nth}Adding the course: ${n}%`;
       }
     });
-    CR.push({ ...r, say: [r.code, r.same ? " is here already, from the same file." : (r.was ? " is updated" : " is added") + (r.nolabs ? ". Its R labs now come in a course file of their own." : ".")] });
+    CR.push({ ...r, say: [r.code, r.same ? " is here already, from the same file." : (r.was ? " is updated" : " is added") + (r.nolabs && !f.code ? ". Its R labs now come in a course file of their own." : ".")] });
   } catch (x) {
     console.warn(x);
     const say = x.say || "I could not open the file. Connect to the internet once, then try again.";
