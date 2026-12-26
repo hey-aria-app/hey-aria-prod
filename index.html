@@ -6297,6 +6297,7 @@ const VAGUE = /^(not|no|work|works|working|wrong|help|fix|error|errors|stuck|pro
 const FOLLOW = /^(and|also|what about|how about|then|so|but|same|what if|in week|for week|it|that|this|those|these|which|more)\b/i;
 const content = (q) => toks(q).filter((w) => !VAGUE.test(w));
 const PRON = /\b(it|its|this|that|they|them|those|these)\b/i;
+const pointsBack = (q) => PRON.test(q.replace(/\b(this|that) (course|module)\b/gi, " "));
 const WHICH = /^(due|deadline|date|when|submit|open|long|much|worth|count|mark|marks|time|late)$/;
 function chips(list) {
   return !list.length ? "" : `<div class="chips">${list.map((s) => `<button class="mini chip2" data-conv="${esc(s)}">${esc(s)}</button>`).join("")}</div>`;
@@ -6330,18 +6331,18 @@ function understand(q, c, alone) {
     if (n) return n;
   }
   if (CONV.topic && !c.error && !c.file && /\b(this|next) week\b|\bnext deadline\b|\bsemester\b|\brecess\b/i.test(q) && !PRON.test(q.replace(/\bthis (week|semester)\b/gi, "")) && !FOLLOW.test(q.trim()) && calDates(q)) return { qs: q };
-  if (CONV.topic && !c.error && !c.file && (PRON.test(q) || /\bthe (deadline|due date)\b/i.test(q) && partsOf(CONV.topic).length) && toks(q).length && toks(q).every((w) => WHICH.test(w))) return { qs: CONV.topic + " " + q, joined: CONV.topic };
+  if (CONV.topic && !c.error && !c.file && (pointsBack(q) || /\bthe (deadline|due date)\b/i.test(q) && partsOf(CONV.topic).length) && toks(q).length && toks(q).every((w) => WHICH.test(w))) return { qs: CONV.topic + " " + q, joined: CONV.topic };
   if (CONV.topic && !c.error && !c.file) {
     const own = toks(q).filter((w) => !ASKW.test(w) && !VAGUE.test(w));
     if (INR.test(q) && !own.length) return { qs: CONV.topic + " in R", joined: CONV.topic, topic: CONV.topic, inr: true };
     if (MOREQ.test(q.trim()) && !own.length) return { qs: CONV.topic + (/example/i.test(q) ? " example" : ""), joined: CONV.topic, topic: CONV.topic, more: true };
   }
   if (CONV.pending) return { qs: CONV.pending + " " + q, joined: CONV.pending };
-  if (STATQ.test(q) && !PRON.test(q) && !FOLLOW.test(q.trim())) return { qs: q };
+  if (STATQ.test(q) && !pointsBack(q) && !FOLLOW.test(q.trim())) return { qs: q };
   if (CONV.topic && !c.error && (otherPart(q, CONV.topic) || partsOf(q).length && !partsOf(CONV.topic).length && CONV.last && !partsOf(CONV.last.sec + " " + (CONV.last.alt || "") + " " + CONV.last.text).length) && /^\W*(and|also|then|so|but|ok|okay)?\W*(what|how) about\b/i.test(q) && toks(q).length <= 2) return { qs: q.replace(/^.*?\babout\b/i, "What is").replace(/\bthe project\b/i, "the group project about") };
   if (CONV.topic && !c.error && content(q).length && toks(q).some((t) => DF[t])) {
     const solo = search2(q, c)[0];
-    if (FOLLOW.test(q.trim()) && (!solo || solo.s < 9) || content(q).length <= 2 && (!solo || solo.s < 5) || PRON.test(q) && content(q).length <= 4 && (!solo || solo.s < 12)) return { qs: CONV.topic + " " + q, joined: CONV.topic };
+    if (FOLLOW.test(q.trim()) && (!solo || solo.s < 9) || content(q).length <= 2 && (!solo || solo.s < 5) || pointsBack(q) && content(q).length <= 4 && (!solo || solo.s < 12)) return { qs: CONV.topic + " " + q, joined: CONV.topic };
   }
   return { qs: q };
 }
