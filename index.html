@@ -2,7 +2,10 @@
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hey Aria</title>
 <meta name="application-name" content="Hey Aria"><meta name="apple-mobile-web-app-title" content="Hey Aria">
-<link rel="manifest" href="manifest.webmanifest">
+<script src="apart.js"></script>
+<script>
+document.write('<link rel="manifest" href="' + (window.ARIA_UAT ? "uat" : "manifest") + '.webmanifest">');
+</script>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3484,8 +3487,7 @@ small:empty {
   <main id="main" tabindex="-1">
     <nav class="crow" id="crow" hidden></nav>
     <div id="boot" role="status"><span class="spin" aria-hidden="true"></span><p id="boott">Opening…</p><button class="mini" id="bootb" hidden onclick="location.reload()">Try again</button></div>
-    <script src="apart.js"></script>
-<script>
+    <script>
 setTimeout(() => {
   const t = document.getElementById("boott");
   if (t && !t.dataset.said) t.textContent = "Still opening. You don't need to do anything.";
@@ -3575,7 +3577,6 @@ const UAT = !!PK.uat && !!window.ARIA_UAT;
 const FROMFILE = !FRAMED && PK.course_files === "all";
 const MANIFEST = UAT ? "uat.webmanifest" : "manifest.webmanifest";
 if (UAT) {
-  document.querySelector('link[rel="manifest"]').href = MANIFEST;
   document.querySelector('link[rel="apple-touch-icon"]').href = "icons/uat-192.png";
 }
 const NAME = UAT ? PK.uat.name : PK.name;
