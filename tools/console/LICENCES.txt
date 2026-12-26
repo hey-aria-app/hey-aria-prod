@@ -7,4 +7,12 @@ CodeMirror 6, the code editor (MIT)                          https://codemirror.
 For course labs only (the pages of Quarto Live ask for them): base64enc, digest, evaluate, fastmap, highr, htmltools, knitr, rlang, xfun and
 yaml, built for webR by https://repo.r-wasm.org. Each package names its licence (GPL, MIT or BSD) in its own DESCRIPTION file (site/webr-repo/).
 
+The page that shows a course's R lab (site/labs/) is made with these, unchanged:
+
+Quarto, the page's layout and scripts (MIT from 1.4)         https://quarto.org
+Quarto Live, the R boxes (MIT)                               https://github.com/r-wasm/quarto-live
+Bootstrap and Bootstrap Icons (MIT)                          https://getbootstrap.com
+clipboard.js, Popper and Tippy.js (MIT)                      in site/labs/libs/
+MathJax 3.2.2, formulas (Apache 2.0)                         https://www.mathjax.org
+
 A package that a student adds comes from https://repo.r-wasm.org to that student's device. It is not part of Hey Aria and has its own licence.

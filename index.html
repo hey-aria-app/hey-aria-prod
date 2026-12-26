@@ -664,6 +664,14 @@ body.nobar .top .save[hidden] + #install {
     display: flex;
   }
 }
+@media (min-width:460px) and (max-width:720px) {
+  body:not(.framed) .tabs .tcs {
+    flex-grow: 2.4;
+  }
+  body:not(.framed) .tabs .tcs .nav {
+    flex-basis: 42%;
+  }
+}
 @media (max-width:400px) {
   body:not(.framed) .tabs .nav {
     font-size: 12px;
@@ -2728,6 +2736,23 @@ body.framed .frame {
     padding-left: 0;
     padding-right: 0;
   }
+  .tcs {
+    flex: 1.35 1 0;
+    min-width: 0;
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    border-right: 1px solid var(--line);
+  }
+  .tcs::-webkit-scrollbar {
+    display: none;
+  }
+  body:not(.framed) .tabs .tcs .nav {
+    flex: 0 0 74%;
+    scroll-snap-align: center;
+  }
   .hide-s {
     display: none;
   }
@@ -3505,11 +3530,16 @@ const realDate = (x) => {
   }
 }
 const PK = window.ARIA_PACKS || { name: "Hey Aria", courses: [] };
-const UAT = !!PK.uat;
+const UAT = !!PK.uat && location.hostname === PK.uat.host;
 const FROMFILE = !FRAMED && PK.course_files === "all";
-const NAME = PK.name;
+const MANIFEST = UAT ? "uat.webmanifest" : "manifest.webmanifest";
+if (UAT) {
+  document.querySelector('link[rel="manifest"]').href = MANIFEST;
+  document.querySelector('link[rel="apple-touch-icon"]').href = "icons/uat-192.png";
+}
+const NAME = UAT ? PK.uat.name : PK.name;
 if (window.ARIA_PACKS && !FRAMED) {
-  for (const c of store.get("aria-added", [])) if (c && /^x-[a-z0-9-]+$/.test(c.id) && c.box && !PK.courses.some((x) => x.id === c.id || x.store === c.store)) PK.courses.push({ ...c, mine: true, uses: [...c.uses, ...(PK.common || []).filter((u) => !c.uses.includes(u))] });
+  for (const c of store.get("aria-added", [])) if (c && /^x-[a-z0-9-]+$/.test(c.id) && c.box && !PK.courses.some((x) => x.id === c.id || x.store === c.store)) PK.courses.push({ ...c, mine: true, uses: [...c.uses.filter((u) => u !== "labs" || !c.labs), ...(PK.common || []).filter((u) => !c.uses.includes(u))] });
 }
 const packOf = (id) => PK.courses.find((c) => c.id === id);
 const ALONE = { id: "-", at: "own/", code: "", title: "", store: "aria:-:", uses: [...PK.common || [], "voice"], last: 13, deadlines: [], work: [] };
@@ -3684,7 +3714,6 @@ function courseForget(c) {
   }
   for (const k of ["cal", "keys", "mods", "as", "trail", "end-seen", "voiceb"]) store.del(KN(k, c));
 }
-const labsGo = (c) => !!(c.labs && c.labs.scope) && !PK.courses.some((x) => x !== c && x.labs && (!x.mine || HAS(x)) && (x.labs.scope === c.labs.scope || x.labs.cache_prefix.startsWith(c.labs.cache_prefix) || c.labs.cache_prefix.startsWith(x.labs.cache_prefix)));
 const TAKENOUT = () => !!ME.mine && !store.get("aria-added", []).some((x) => x.box === ME.box);
 const BOX0 = new Set(store.get("aria-added", []).map((x) => x.box)), NEWIN = () => store.get("aria-added", []).some((x) => !BOX0.has(x.box));
 const letGo = () => {
@@ -3703,12 +3732,6 @@ async function courseDelete(c) {
   try {
     await caches.delete(c.box);
     await voiceOut(c);
-    const L = c.labs;
-    if (labsGo(c)) {
-      for (const k of await caches.keys()) if (k.startsWith(L.cache_prefix)) await caches.delete(k);
-      const g = await navigator.serviceWorker.getRegistration(L.scope);
-      if (g && new URL(g.scope).pathname === L.scope) await g.unregister();
-    }
   } catch (e) {
   }
   wipe(c.store);
@@ -3790,18 +3813,18 @@ if (KEYS["00"]) {
 }
 if (P.get("k")) store.set(KN("keys"), KEYS);
 const keyOf = (w) => KEYS["00"] || KEYS[nn(w)];
-let LABKEY = null;
-async function labKey() {
-  LABKEY = null;
-  const k = keyOf(0);
-  if (!OPEN.labs || !k) return;
-  try {
-    const b = b64(OPEN.labs), q = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]);
-    LABKEY = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: new TextEncoder().encode("labs") }, q, b.slice(12)))));
-  } catch (e) {
-  }
-}
-window.ARIA_GATE = (w) => typeof OPEN !== "undefined" && OPEN && isOpen(+w) ? OPEN.labs ? LABKEY : keyOf(+w) : null;
+window.ARIA_LAB = async (w) => {
+  const x = OPEN && OPEN.weeks.find((y) => y.week === w), k = x && x.lab && isOpen(w) && keyOf(w);
+  if (!k) return null;
+  const part = async (n, label) => {
+    const r = await packGet(n);
+    if (!r.ok) throw new Error(n);
+    return unlock(new Uint8Array(await r.arrayBuffer()), k, label);
+  };
+  const L = JSON.parse(new TextDecoder().decode(await part(x.lab, "lab" + nn(w)))), files = {};
+  for (const d of L.data) files[d.name] = await part(d.at, "file");
+  return { week: w, key: KN("lab"), title: L.title, toc: L.toc, html: L.html, boxes: L.boxes, data: L.data.map((d) => d.name), files };
+};
 let CAL = store.get(KN("cal"), null);
 const ASP = /^\d{4}-\d\d-\d\d$/.test(P.get("as") || "") ? P.get("as") : null;
 if (ASP || P.get("k")) store.set(KN("as"), ASP);
@@ -4563,7 +4586,7 @@ async function unlock(buf, k, name) {
 }
 async function openWeek(w, k, again) {
   const x0 = OPEN.weeks.find((x) => nn(x.week) === w) || {}, f = x0.file || `w${w}.bin`;
-  if (x0.page && !x0.file) return [];
+  if ((x0.page || x0.lab) && !x0.file) return [];
   const url = ME.at + f;
   if (again && !ME.mine && "caches" in window) {
     for (const c of await caches.keys()) if (/aria/i.test(c)) await (await caches.open(c)).delete(new URL(url, location.href).href, { ignoreSearch: true });
@@ -4934,7 +4957,8 @@ function drawNav() {
   const cs = MENU(), many = cs.length > 1 && !FRAMED, here = isOwn(VIEW), all = placesHtml(SHOWN.filter((p2) => LAYER(p2[0]) === "aria"));
   const crs = ({ c, C, on, end }, k) => `<button class="${k}" data-course="${runKey(c, C)}" ${on && (here || k === "nav" && !OWN.length && VIEW === HOME) ? 'aria-current="page"' : ""} ${k === "crs" ? `aria-pressed="${on}"` : ""} title="${esc(titleOf(c, C))}"><span class="ic" aria-hidden="true"><img src="${esc(iconOf(c))}" alt=""></span><span class="cc">${esc(c.code).replace(/\//g, "/<wbr>")}${twin(c) ? `<small class="sm">${esc(semTag(c, C))}</small>` : ""}${end ? `<small class="sm">Ended</small>` : ""}</span></button>`;
   const mid = cs.length ? `<div role="group" aria-label="Your courses">` + cs.map((x) => crs(x, "crs")).join("") + `</div><hr class="rdiv">` : "";
-  $("#tabs").innerHTML = (OWN.length ? crs(cs.find((x) => x.on) || { c: ME, C: CAL, on: true }, "nav") : "") + all;
+  if (many) $("#tabs").innerHTML = `<div class="tcs" role="group" aria-label="Your courses">` + cs.map((x) => crs(x, "nav")).join("") + `</div>` + all;
+  else $("#tabs").innerHTML = (OWN.length ? crs(cs.find((x) => x.on) || { c: ME, C: CAL, on: true }, "nav") : "") + all;
   $("#rail").innerHTML = mid + `<div role="group" aria-label="Hey Aria">${all}</div>`;
   railFit();
   const R = $("#crow");
@@ -4944,6 +4968,10 @@ function drawNav() {
     R.innerHTML = placesHtml(OWN);
     const b = R.querySelector("[aria-current]");
     R.scrollLeft = b.offsetLeft - R.offsetLeft - 40;
+  }
+  {
+    const t = $("#tabs .tcs"), b = t && t.querySelector(`[data-course="${runKey(ME, CAL)}"]`);
+    if (b) t.scrollLeft = b.offsetLeft - t.offsetLeft - (t.clientWidth - b.offsetWidth) / 2;
   }
   {
     const t = $("#tabs"), b = t.querySelector("[aria-current]");
@@ -4973,6 +5001,12 @@ document.addEventListener("click", (e) => {
   goOwn(isOwn(VIEW) ? HOME : LASTOWN || HOME);
   focusPage();
 });
+$("#tabs").addEventListener("wheel", (e) => {
+  const t = $("#tabs .tcs");
+  if (!t || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+  t.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
 document.addEventListener("change", (e) => {
   if (e.target.id === "csel") runUse(e.target.value);
 });
@@ -5184,7 +5218,7 @@ function startApp() {
     return;
   }
   if (!OWNSTORE) {
-    if (!l.hasAttribute("href")) l.setAttribute("href", "manifest.webmanifest");
+    if (!l.hasAttribute("href")) l.setAttribute("href", MANIFEST);
     return;
   }
   const at = new URL("./", location.href).href.split("#")[0], abs = (x) => new URL(x, at).href;
@@ -5665,7 +5699,7 @@ async function avLoad() {
     AV.few = slow;
     if (INSIDE) return;
     for (const p of order) {
-      if ((slow || LABSBUSY) && !VFIRST(p)) break;
+      if ((slow || RFIRST) && !VFIRST(p)) break;
       for (const f of p.files) {
         if (await c.match(f.f)) continue;
         if (!navigator.onLine) return;
@@ -7920,10 +7954,7 @@ $("#f").addEventListener("submit", (e) => {
   $("#micnote").textContent = "";
   quick(v);
 });
-const labUrl = (w) => {
-  const L = G.links || {}, r = L.lab_weeks || [1, 12];
-  return L.lab && w >= r[0] && w <= r[1] ? L.lab.replaceAll("{nn}", nn(w)) : null;
-};
+const labUrl = (w) => OPEN && OPEN.weeks.some((x) => x.week === w && x.lab) ? "tools/console/site/labs/index.html#w=" + w : null;
 function frameView(sec, heading, url, more) {
   if (sec.dataset.url === url && sec.querySelector("iframe")) return;
   const id = sec.id === "labf" ? "h-labs" : sec.id.replace("v-", "h-");
@@ -7966,7 +7997,6 @@ addEventListener("online", () => {
   for (const x of document.querySelectorAll("#labf, #v-console, .tool")) if (x.querySelector(".gone") && x.again) x.again();
 });
 function tame(f) {
-  const L = (G || {}).links || {};
   try {
     const d = f.contentDocument;
     if (!d || !d.head) return;
@@ -7974,20 +8004,6 @@ function tame(f) {
     if (s) {
       s.textContent = offlineShort();
       s.title = offlineText() + (INSIDE ? "" : " (details: About)");
-    }
-    if (L.home_path && new RegExp(L.home_path).test(f.contentWindow.location.pathname)) {
-      const x = f.closest("[data-url]");
-      if (x) {
-        x.dataset.url = "";
-        x.innerHTML = "";
-      }
-      if (VIEW === "labs") go("labs");
-      return;
-    }
-    if (L.frame_hide) {
-      const s2 = d.createElement("style");
-      s2.textContent = L.frame_hide + "{display:none!important}";
-      d.head.appendChild(s2);
     }
   } catch (e) {
   }
@@ -8387,56 +8403,6 @@ addEventListener("online", () => {
     rSave();
   }
 });
-const RL = { state: "unknown", done: 0, total: 0, version: "" };
-const labsOf = (c) => {
-  const o = c === ME ? ((G || {}).links || {}).offline : c.labs;
-  if (o && c.labs && c.labs.parts) o.parts = c.labs.parts;
-  return o;
-};
-const labsAll = (O) => (O.parts || []).every((p) => (p.have || 0) >= (p.files || 1));
-async function rlabCount() {
-  if (!("caches" in window)) return;
-  try {
-    const K = await caches.keys(), look = async (O2) => {
-      let best2 = null;
-      for (const k of K) if (k.startsWith(O2.cache_prefix)) {
-        const n = await (await caches.open(k)).keys();
-        if (!best2 || n.length > best2.length) best2 = n;
-      }
-      if (best2) {
-        for (const p of O2.parts || []) p.have = 0;
-        for (const r of best2) {
-          const u = new URL(r.url).pathname, p = !u.endsWith("/") && (O2.parts || []).find((p2) => new RegExp(p2.match).test(u));
-          if (p) p.have++;
-        }
-      }
-      return best2;
-    };
-    const O = labsOf(ME), seen = new Set(O ? [O.cache_prefix] : []);
-    for (const c of COS()) {
-      const o = c !== ME && c.labs;
-      if (o && !seen.has(o.cache_prefix)) {
-        seen.add(o.cache_prefix);
-        await look(o);
-      }
-    }
-    const best = O && await look(O);
-    if (best) RL.done = Math.max(RL.done, best.length - 1);
-  } catch (e) {
-  }
-}
-async function rlabVersion() {
-  const O = (G.links || {}).offline;
-  if (!O || RL.version) return;
-  try {
-    const s = await (await fetch(O.worker, { cache: "no-cache" })).text();
-    const m = s.match(new RegExp(O.version));
-    if (m) RL.version = m[1];
-    const f = s.match(/const FILES = (\[[^\]]*\])/);
-    if (f) RL.total = JSON.parse(f[1]).length;
-  } catch (e) {
-  }
-}
 const vcell = (s) => esc(vfmt(s)).split(" · ").map((x) => `<span class="nw">${x}</span>`).join(" · ");
 const vfmt = (s) => {
   if (!s) return "…";
@@ -8445,14 +8411,14 @@ const vfmt = (s) => {
   m = s.match(/^(\S+) \((\d{4}-\d\d-\d\d)\)$/);
   return m ? `${m[1]} · ${m[2]}` : s;
 };
-const labsHere = () => (!(G && G.links || {}).offline || RL.state === "saved") && (rHere() || RB().state === "open");
+const labsHere = () => rHere() || RB().state === "open";
 function offlineShort() {
   const b = RB();
   return FRAMED || INSIDE ? "R runs online here" : rHere() ? "✓ Works offline" : b.state === "fetching" ? `Saving for offline use: ${Math.floor(100 * b.have / (b.want || 1))}%` : b.state === "room" ? "Works online; not enough free space to save it" : ["lost", "stopped"].includes(b.state) ? "Works online; saving goes on by itself" : b.state === "open" ? "Online only" : "";
 }
 function offlineText() {
-  const L = (G && G.links || {}).offline, r = `R ${RF.r || ""}`;
-  return FRAMED ? `R runs online inside ${LMS}. Install ${NAME} to keep R on your device` : INSIDE ? `R runs online inside this app. Open me in ${REALB} to keep R on your device` : labsHere() && rHere() ? `✓ Works with no internet: ${r}${L ? " and every lab" : ""} saved on this device` : rHere() ? `✓ ${r} is saved on this device; the course labs are still being saved` : `${r} runs online until it is saved on this device`;
+  const r = `R ${RF.r || ""}`;
+  return FRAMED ? `R runs online inside ${LMS}. Install ${NAME} to keep R on your device` : INSIDE ? `R runs online inside this app. Open me in ${REALB} to keep R on your device` : rHere() ? `✓ Works with no internet: ${r}${USES.labs ? " and every lab" : ""} saved on this device` : `${r} runs online until it is saved on this device`;
 }
 function showOffline() {
   showSave();
@@ -8470,7 +8436,7 @@ function showOffline() {
     showOffline.t = setTimeout(showOffline, 900);
     return;
   }
-  const now = RL.state + RL.version + (RB().state === "fetching" || rHere()) + rHere();
+  const now = "" + (RB().state === "fetching" || rHere()) + rHere();
   if (now === shownRL) {
     storeSoon();
     return;
@@ -8481,60 +8447,8 @@ function showOffline() {
   scrollTo(0, y);
 }
 let shownRL = "";
-let LABSBUSY = false, labsRetry = 0;
-async function labsSave(O) {
-  clearTimeout(labsRetry);
-  if (TAKENOUT()) return;
-  const again = () => {
-    clearTimeout(labsRetry);
-    labsRetry = setTimeout(() => navigator.onLine && labsSave(O), 6e4);
-  };
-  const watch = (w) => {
-    if (!w || w.seen) return;
-    w.seen = true;
-    LABSBUSY = true;
-    RL.state = "saving";
-    showOffline();
-    w.addEventListener("statechange", () => {
-      if (w.state === "activated") {
-        LABSBUSY = false;
-        RL.state = "saved";
-        navigator.serviceWorker.getRegistration("./").then((r) => r && r.active && r.active.postMessage({ aria: "ensure" }));
-        w.postMessage("status");
-        rlabCount().then(spaceLeft).then(showOffline);
-        avLoad();
-      } else if (w.state === "redundant") {
-        LABSBUSY = false;
-        RL.state = "paused";
-        spaceLeft().then(showOffline);
-        avLoad();
-        again();
-      }
-    });
-  };
-  try {
-    const reg = await navigator.serviceWorker.register(O.worker, { scope: O.scope, updateViaCache: "none" });
-    if (!reg.seen) {
-      reg.seen = true;
-      reg.addEventListener("updatefound", () => watch(reg.installing));
-    }
-    if (reg.installing) watch(reg.installing);
-    else if (reg.active) {
-      reg.active.postMessage("status");
-      if (navigator.onLine) reg.update().catch(() => {
-      });
-    }
-  } catch (e) {
-    if (RL.state !== "saved") RL.state = "paused";
-    again();
-    if (!LABSBUSY) avLoad();
-  }
-}
-addEventListener("online", () => {
-  const O = (G && G.links || {}).offline;
-  if (O && !FRAMED && !INSIDE && !LABSBUSY && RL.state === "paused") labsSave(O);
-  showSave();
-});
+let RFIRST = false;
+addEventListener("online", () => showSave());
 addEventListener("offline", () => showSave());
 function saving() {
   const want = AV.want || 0;
@@ -8543,7 +8457,7 @@ function saving() {
 let FULL = 0;
 async function spaceLeft() {
   try {
-    const e = await navigator.storage.estimate(), need = storeParts().filter((x) => ["console", "labs"].includes(x.id) && x.p >= 0).reduce((n, x) => n + x.b * (1 - x.p), 0);
+    const e = await navigator.storage.estimate(), need = storeParts().filter((x) => x.id === "console" && x.p >= 0).reduce((n, x) => n + x.b * (1 - x.p), 0);
     FULL = need > 0 && e.quota && e.quota - e.usage < need * 1.05 ? need : 0;
   } catch (e) {
     FULL = 0;
@@ -8576,7 +8490,7 @@ function showSave() {
     return;
   }
   b.classList.remove("ok");
-  b.hidden = saidDone && !(RL.state === "saving" || RB().state === "fetching" || AV.idx && AV.want && AV.have < AV.want && !AV.few || MODEL && ["saving", "stopped"].includes(MODEL.M.state));
+  b.hidden = saidDone && !(RB().state === "fetching" || AV.idx && AV.want && AV.have < AV.want && !AV.few || MODEL && ["saving", "stopped"].includes(MODEL.M.state));
   b.style.setProperty("--p", x.pct + "%");
   $("#savep").textContent = x.pct;
   $("#savet").textContent = !navigator.onLine ? "Offline: the rest comes later" : FULL ? "Not enough space to save everything" : "";
@@ -8587,41 +8501,22 @@ function showSave() {
   b.setAttribute("aria-label", b.title);
 }
 async function offlineR() {
-  const O = (G.links || {}).offline;
-  await rlabVersion();
-  await rlabCount();
   if (FRAMED || INSIDE || !("serviceWorker" in navigator)) {
     showOffline();
     return;
   }
-  if (O) navigator.serviceWorker.addEventListener("message", (e) => {
-    const m = e.data || {};
-    if (m.saved === void 0) return;
-    RL.state = m.saved ? "saved" : "saving";
-    if (m.done) RL.done = m.done;
-    if (m.total) RL.total = m.total;
-    if (m.version) RL.version = m.version;
-    if (m.saved) rlabCount().then(showOffline);
-    else {
-      if (!LABSBUSY) RL.state = "unknown";
-      rlabCount().then(showOffline);
-    }
-  });
-  const had = O && await navigator.serviceWorker.getRegistration(O.scope).catch(() => null);
-  if (had && had.active) await labsSave(O);
   if (RT) {
     await bigLook(RT);
-    if (!rHere()) LABSBUSY = true;
+    if (!rHere()) RFIRST = true;
     showOffline();
     await rSave();
-    LABSBUSY = false;
+    RFIRST = false;
+    avLoad();
   }
-  if (O && !(had && had.active)) await labsSave(O);
-  else if (RT) avLoad();
   showOffline();
 }
 function credits() {
-  const L = ((G.links || {}).credits || []).map((x) => `<li>${esc(x.text)}${x.url ? ` <a href="${x.url}" target="_blank" rel="noopener">Source</a>` : ""}</li>`).join("") + (USES.labs ? "<li><b>Formulas</b> in the course labs: MathJax (Apache 2.0).</li>" : "");
+  const L = ((G.links || {}).credits || []).map((x) => `<li>${esc(x.text)}${x.url ? ` <a href="${x.url}" target="_blank" rel="noopener">Source</a>` : ""}</li>`).join("") + (USES.labs ? "<li><b>Formulas</b> in the labs: MathJax (Apache 2.0).</li>" : "");
   return `<details class="pk" id="credits"><summary>Sources and licences</summary><ul>${creditsOwn()}${L}</ul></details>`;
 }
 function creditsOwn() {
@@ -8755,7 +8650,7 @@ function cboxDraw() {
   const L = CBOX.parentElement && CBOX.parentElement.id === "v-about" ? MENU() : [], q = CBOX.querySelector.bind(CBOX), foot = document.activeElement && CBOX.contains(document.activeElement) ? document.activeElement.dataset.k : "";
   q(".cbl").innerHTML = L.length ? `<ul class="calx">${L.map(({ c, C }) => {
     const key = runKey(c, C), n = `<span><b>${esc(c.code)}</b> ${esc(c.title)}<small>${esc(courseNow(c, C))}</small></span>`, name = esc(C ? modName(C, c) : c.code);
-    return `<li class="k-mod">` + (C && CB.ask === key ? `<span role="alert"><b>Delete ${name}?</b><small>${c.file ? `Its pages, files${labsGo(c) ? ", labs" : ""}, key and deadlines leave this device. What you typed stays, and so does everything else. To have it again, you need its course file.` : `Its deadlines and key leave this device. What you typed stays, and so does everything else. ${c.mine ? "To have it again, make it from its site's export." : "Its Start Here page adds it again."}`}</small></span><button type="button" class="mini" data-cyes="${key}" data-k="yes">Delete it</button><button type="button" class="mini" data-cno data-k="no">Keep it</button>` : n + (C ? `<button type="button" class="mini" data-cdel="${key}" data-k="del-${key}" aria-label="Delete ${name}">Delete</button>` : "")) + "</li>";
+    return `<li class="k-mod">` + (C && CB.ask === key ? `<span role="alert"><b>Delete ${name}?</b><small>${c.file ? `Its pages, files${c.uses.includes("labs") ? ", labs" : ""}, key and deadlines leave this device. What you typed stays, and so does everything else. To have it again, you need its course file.` : `Its deadlines and key leave this device. What you typed stays, and so does everything else. ${c.mine ? "To have it again, make it from its site's export." : "Its Start Here page adds it again."}`}</small></span><button type="button" class="mini" data-cyes="${key}" data-k="yes">Delete it</button><button type="button" class="mini" data-cno data-k="no">Keep it</button>` : n + (C ? `<button type="button" class="mini" data-cdel="${key}" data-k="del-${key}" aria-label="Delete ${name}">Delete</button>` : "")) + "</li>";
   }).join("")}</ul>` : "";
   q(".cbh").textContent = CB.busy ? "" : cHow();
   q("label").classList.toggle("off", CB.busy);
@@ -8837,7 +8732,7 @@ async function courseNext(older) {
         CBOX.querySelector(".cbs").textContent = `${nth}Adding the course: ${n}%`;
       }
     });
-    CR.push({ ...r, say: [r.code, r.same ? " is here already, from the same file." : (r.was ? " is updated" : " is added") + (r.nolabs ? ", without its labs. They are not on this site." : ".")] });
+    CR.push({ ...r, say: [r.code, r.same ? " is here already, from the same file." : (r.was ? " is updated" : " is added") + (r.nolabs ? ". Its R labs now come in a course file of their own." : ".")] });
   } catch (x) {
     console.warn(x);
     const say = x.say || "I could not open the file. Connect to the internet once, then try again.";
@@ -9024,22 +8919,16 @@ const toolPart = (t, here) => {
   return !t.bytes ? { id: t.id, n: t.name, w: t.what || "", b: 0, p: here, small: 1 } : { id: t.id, n: t.name, w: t.what || "", b: t.bytes, ...b && b.old ? { p: 1 } : !b ? { p: -1, say: "…" } : b.state === "none" ? { p: -1, say: "not downloaded" } : b.state === "open" ? { p: -1, say: "online only" } : { p: b.state === "saved" ? 1 : Math.min(0.99, b.have / b.want) } };
 };
 function storeCourses() {
-  const cs = COS(), here = SHELLON(), out = [], share = (p) => RL.state === "saved" ? 1 : Math.min(0.99, (p.have || 0) / (p.files || 1));
+  const cs = COS(), here = SHELLON(), out = [];
   for (const t of TOOLS) {
     const by = !isCommon(t.id) && cs.find((c) => c.uses.includes(t.id));
     if (by) out.push({ ...toolPart(t, here), g: by });
   }
-  const seen = {};
   for (const c of cs) {
     out.push({ id: "words", g: c, n: "The course's own words", w: "Ask Aria answers from them", b: c.bytes || 0, p: c.mine ? 1 : here });
     const v = c.uses.includes("voice") && (c === ME && AV.want > AV.ownWant ? [AV.want - AV.ownWant, AV.have - AV.ownHave] : store.get(KN("voiceb", c), null));
     if (v) out.push({ id: "cvoice", g: c, n: "The course's answers, spoken", w: "in my voice", ...c === ME || v[1] >= v[0] ? { b: v[0], p: Math.min(1, v[1] / v[0]) } : { b: 0, p: -1, say: "when you open the course" } });
     if (c.uses.includes("content") && c.fbytes) out.push({ id: "files", g: c, n: "The course's files", w: "handouts and data", ...c.mine ? { b: c.fbytes, p: 1 } : { b: 0, p: -1, say: "each one when you open it", same: 1 } });
-    const o = labsOf(c);
-    if (!c.uses.includes("labs") || !o) continue;
-    const was = seen[o.cache_prefix], at = labsOf(ME), now = at && at.cache_prefix === o.cache_prefix;
-    if (!was) seen[o.cache_prefix] = c;
-    for (const p of (now ? at : o).parts || []) out.push({ id: "labs", g: c, n: p.name, w: p.what, ...was ? { b: 0, p: -1, say: `shared with ${codeOf(was)}`, same: 1 } : now ? { b: p.bytes, p: share(p) } : labsAll(o) ? { b: p.bytes, p: 1 } : { b: 0, p: -1, say: "when you open the course" } });
   }
   return out;
 }
@@ -9059,7 +8948,7 @@ function partsBox() {
   };
   return `<thead><tr><th>Part</th><th>Size</th><th>Saved</th></tr></thead>` + parted("store", P2, 3, (x) => `<tr><td><b>${esc(x.n)}</b><span>${esc(verOf(x) || x.w)}</span></td>${cells(x)}</tr>`, (c, L) => cells(whole(L), L.includes(next))) + `<tbody><tr class="sum"><td><b>Total</b></td><td class="nw"><b>${MBS(tot)}</b></td><td class="nw"><b>${done ? "✓ 100%" : pct + "%"}</b></td></tr></tbody>`;
 }
-const verOf = (x) => x.id === "console" ? RF.r && "R " + RF.r : x.id === "labs" && !x.same && labsOf(ME) && labsOf(ME).cache_prefix === labsOf(x.g).cache_prefix ? RL.version && "version " + vfmt(RL.version) : ((t) => t && t.version ? t.name + " " + t.version : "")(TOOLS.find((t) => t.id === x.id));
+const verOf = (x) => x.id === "console" ? RF.r && "R " + RF.r : ((t) => t && t.version ? t.name + " " + t.version : "")(TOOLS.find((t) => t.id === x.id));
 function courseNow(c, C) {
   const M = modsOf(c).filter((m) => !C || m.cal.w1 === C.w1), w = M.map((m) => m.cal.own ? m.cal.own.from : m.cal.w1), from = w.length && w.every(Boolean) ? Math.min(...w.map(day)) : 0, soon = TODAY && from > TODAY, over2 = TODAY && M.length && M.every((m) => TODAY >= endDay(m.cal, c));
   const done = !over2 && M.length && M.every((m) => m.cal.own && m.cal.own.to && TODAY > day(m.cal.own.to)), last = done ? Math.max(...M.map((m) => lastOpen(m.cal, c))) : 0;
@@ -9085,7 +8974,7 @@ document.addEventListener("click", (e) => {
 });
 function whole(L) {
   const use = L.filter((x) => x.p >= 0), b = use.reduce((n, x) => n + x.b, 0), no = L.find((x) => x.p < 0 && !x.same);
-  return no ? { b, all: b > 0, p: -1, say: no.id === "labs" ? "its labs " + no.say : no.say } : { b, p: use.every((x) => x.p === 1) ? 1 : Math.min(0.99, use.reduce((n, x) => n + (x.b || 1) * x.p, 0) / (b || use.length)) };
+  return no ? { b, all: b > 0, p: -1, say: no.say } : { b, p: use.every((x) => x.p === 1) ? 1 : Math.min(0.99, use.reduce((n, x) => n + (x.b || 1) * x.p, 0) / (b || use.length)) };
 }
 const cname = (c) => c.code + (c.title ? " " + c.title : "");
 let storeT = 0;
@@ -9094,7 +8983,7 @@ function storeSoon() {
   storeT = setTimeout(() => {
     storeT = 0;
     if ($("#v-about .tip[aria-expanded=true]")) return storeSoon();
-    rlabCount().then(() => drawStore());
+    drawStore();
   }, 700);
 }
 function drawStore() {
@@ -9406,7 +9295,6 @@ async function start() {
   UNLOCKED = /* @__PURE__ */ new Set();
   HELD = /* @__PURE__ */ new Set();
   await keyCheck();
-  await labKey();
   await openWeeks();
   index();
   if (ME === ALONE) $(".mayerr").textContent = "I'm an AI study companion, and I can be wrong.";
@@ -9488,7 +9376,7 @@ async function start() {
   window.ARIA = { course: ME.id, courses: () => COS().map((c) => c.id), days: courseDays, newDay, trail: () => TRAIL, weekb: WEEKB, held: HELD, unlocked: [...UNLOCKED], passages: DOCS.length, calendar: CAL, today: TODAY, week: CAL ? weekAt(TODAY) : null, framed: FRAMED, ask, search: (q) => {
     toolDocs(q);
     return search(q);
-  }, search2, quick: quick2, context, offline: RL, voice: VOICE, av: AV, avLoad, vkeys, reply, last: () => EXPL, sortOf, strange, cardFor: (q) => {
+  }, search2, quick: quick2, context, voice: VOICE, av: AV, avLoad, vkeys, reply, last: () => EXPL, sortOf, strange, cardFor: (q) => {
     toolDocs(q);
     return (cardFor(q) || {}).sec;
   }, covers, now: SAYING, rival: (x) => {

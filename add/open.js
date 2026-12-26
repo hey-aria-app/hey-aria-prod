@@ -1,8 +1,8 @@
 import { openZip } from "./read.js";
 export const FORMAT = "hey-aria-course/2";
-const READS = ["hey-aria-course/1", FORMAT], EXACT = /^20\d\d-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$/;
+const READS = ["hey-aria-course/1", FORMAT, "hey-aria-course/3"], EXACT = /^20\d\d-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$/;
 export const calFor = (s) => s.own ? { w1: s.from || "1970-01-05", recess: 1, own: { name: s.name || "", from: s.from || "", to: s.to || "", ...s.until ? { until: s.until } : {}, ...s.days && s.days.length ? { days: s.days.map((d) => ({ name: d.name, date: d.date, from: d.from || "", to: d.to || "" })) } : {} } } : { w1: s.w1, recess: s.recess };
-const NAME = /^(open\.json|guide\.json|icon\.svg|[wp]\d{2,3}\.[0-9a-f]{10}\.bin|f[0-9a-f]{8}\.[0-9a-f]{10}\.bin|voice\/(index\.json|[\w-]+\.[0-9a-f]{10}\.bin))$/;
+const NAME = /^(open\.json|guide\.json|icon\.svg|[wpl]\d{2,3}\.[0-9a-f]{10}\.bin|f[0-9a-f]{8}\.[0-9a-f]{10}\.bin|voice\/(index\.json|[\w-]+\.[0-9a-f]{10}\.bin))$/;
 const USES = ["r", "labs", "content", "tasks", "console", "model"], DAYS = "mon tue wed thu fri sat sun".split(" "), COLOUR = /^#[0-9a-f]{6}$/i;
 const ENTRY = ["code", "title", "last", "exam_weeks", "open_after_exams", "time", "deadlines", "note", "bytes", "fbytes", "help_own"], VERSION = 'APP_VERSION = "([^"]+)"';
 const text = (x, n = 200) => typeof x === "string" && x.length <= n, whole = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -21,7 +21,7 @@ const OPENS = {
   look: { navy: "s", accent: "s", answer: "s", paper: "s", text: "s", font: "s", groups: [{ "from!": "i", "to!": "i", "colour!": "s", name: "s" }] },
   synonyms: { "*": "s" },
   "always!": [PASSAGE],
-  "weeks!": [{ "week!": "i", "kid!": "s", file: "s", page: "s", "title!": "s", name: "s", opens: "s", "vocab!": ["s"], passages: "i", n: "i", kind: "s", of: "i", place: "s" }]
+  "weeks!": [{ "week!": "i", "kid!": "s", file: "s", page: "s", lab: "s", "title!": "s", name: "s", opens: "s", "vocab!": ["s"], passages: "i", n: "i", kind: "s", of: "i", place: "s" }]
 };
 const GUIDES = {
   "guide!": { start: STAGES, project: STAGES, week: STAGES, last: STAGES, due: "s", due_weeks: { "*": "s" }, recess: "s", ended: "s", after: "s", starters: ["s"] },
@@ -205,16 +205,6 @@ function drawing(t) {
   odd(n && n <= 120 && !t.slice(at).trim(), "its icon: " + t.slice(at, at + 40));
   return t.trim();
 }
-function labs(L, here) {
-  const o = L.offline || {}, m = /^\/([a-z0-9][a-z0-9-]{2,40})\/$/.exec(o.scope || "");
-  odd(m, "the labs' folder");
-  const f = m[1], own = location.pathname.split("/").slice(-2)[0], q = o.cache_prefix;
-  odd(f !== own && L.lab === `/${f}/w{nn}/w{nn}.html` && o.worker === `/${f}/sw.js` && /^[a-z0-9-]{6,40}-$/.test(q) && q.startsWith(f.split("-")[0] + "-") && !q.startsWith("aria"), "the labs' address");
-  odd(/^[\w\s.,#-]*$/.test(L.frame_hide || "") && (L.work || []).every((x) => /^[a-z0-9][\w:.-]{5,40}\*?$/.test(x) && !x.startsWith("aria")) && (L.lab_weeks || []).every((x) => whole(x, 1, 13)) && whole(o.bytes, 0, 1e9) && o.parts.every((p) => text(p.name) && text(p.what) && whole(p.bytes, 0, 1e9) && whole(p.files, 1, 1e5)), "the labs' settings");
-  const at = new URL(`../${f}/`, location.href).pathname;
-  odd(!here.some((c) => c.labs && (c.labs.cache_prefix === q ? c.labs.scope && c.labs.scope !== at : c.labs.scope === at || c.labs.cache_prefix.startsWith(q) || q.startsWith(c.labs.cache_prefix))), "labs under the same name as another course's");
-  return { ...L, lab: at + "w{nn}/w{nn}.html", offline: { ...o, version: VERSION, scope: at, worker: at + "sw.js" } };
-}
 async function look(j, zip, A) {
   const e = j.entry, s = j.semester, b64 = (t) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - t.length % 4) % 4)), (c2) => c2.charCodeAt(0));
   odd(e && s && j.private && /^[a-z][a-z0-9-]{1,30}$/.test(e.id) && !e.id.startsWith("x-") && text(j.private.key, 60), "its id or its key");
@@ -257,9 +247,28 @@ async function look(j, zip, A) {
   if (care) odd(CARE.includes(care.phone) && /^https:\/\/www\.ntu\.edu\.sg\//.test(care.url) && text(care.when, 80) && text(care.link, 80), "care");
   odd(((G.links || {}).credits || []).every((c2) => text(c2.text, 600) && (!c2.url || /^https:\/\/[^\s"<>]+$/.test(c2.url))), "a source");
   const uses = USES.filter((u) => e.uses.includes(u));
-  if (uses.includes("labs")) G.links = labs(G.links || {}, A.here.filter((c2) => (c2.of || c2.id) !== e.id));
-  else only(G.links || {}, ["credits"], "links");
-  return { e, s, key, O, G, uses };
+  const nolabs = uses.includes("labs") && !O.weeks.some((w) => w.lab);
+  if (nolabs) {
+    uses.splice(uses.indexOf("labs"), 1);
+    G.links = { credits: (G.links || {}).credits || [] };
+  } else only(G.links || {}, ["credits"], "links");
+  return { e, s, key, O, G, uses, nolabs };
+}
+const LTAGS = new Set("a br code dd details div dl dt em h1 h2 h3 h4 header hr i img li ol p pre s section small span strong sub summary sup table tbody td tfoot th thead tr u ul".split(" ")), LATTRS = new Set("class id title type start colspan rowspan scope alt tabindex data-anchor-id href src open".split(" "));
+const LRUN = /eval_js|webr|:::?|[gs]etNamespace|asNamespace|\.(?:Call|External|Internal|Primitive)|dyn\.load|\b(?:eval|evalq|parse|get|get0|mget|do\.call|match\.fun|library|require|source|system2?|url|download\.file|socketConnection|Sys\.setenv|attachNamespace|loadNamespace)\s*\(/;
+function labFit(L) {
+  fit(L, { "title!": "s", "toc!": ["?"], "html!": "s", "boxes!": [{ "attr!": { edit: "b", eval: "b", autorun: "b", echo: "b", output: "b", timelimit: "s" }, "code!": "s" }], "data!": [{ "name!": "s", "at!": "s" }] }, "a lab");
+  odd(text(L.title, 200) && L.toc.length < 100 && L.toc.every((x) => Array.isArray(x) && x.length === 2 && x.every((y) => text(y, 300))) && L.boxes.length && L.boxes.length < 100 && L.data.every((d2) => /^[\w-][\w.-]{0,60}$/.test(d2.name)), "a lab's settings");
+  odd(L.boxes.every((b) => b.code.length < 2e4 && !LRUN.test(b.code) && /^\d{0,5}$/.test(b.attr.timelimit || "")), "R code in a lab that goes beyond R");
+  const d = new DOMParser().parseFromString("<body>" + L.html, "text/html"), T = d.createTreeWalker(d, NodeFilter.SHOW_ALL);
+  odd(!d.head.childNodes.length, "a lab's page");
+  for (let x = T.nextNode(); x; x = T.nextNode()) {
+    if (x.nodeType === 3 || x === d.documentElement || x === d.head || x === d.body && !x.attributes.length) continue;
+    odd(x.nodeType === 1 && LTAGS.has(x.localName), "a lab's page: " + x.nodeName);
+    for (const a of x.attributes) odd(LATTRS.has(a.name) && (a.name !== "href" || /^(#|https:\/\/)/.test(a.value)) && (a.name !== "src" || /^data:image\/(png|jpeg|gif|webp);base64,/.test(a.value)), "a lab's page: " + a.name);
+  }
+  odd([...L.html.matchAll(/\[\[box (\d+)\]\]/g)].map((m) => +m[1]).join() === L.boxes.map((_, i) => i + 1).join(), "a lab's boxes");
+  return L;
 }
 export async function sweep(added, open = "") {
   try {
@@ -411,21 +420,11 @@ export async function openCourse(file, A, say = () => {
     return n.slice(5);
   }), size = names.reduce((n, x) => n + zip.files.get("pack/" + x).size, 0);
   odd(size < 9e8, "over 900 MB");
-  const { e, s, key, O, G, uses } = await look(j, zip, A), kid = [...new Uint8Array(await crypto.subtle.digest("SHA-256", key))].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 12);
+  const { e, s, key, O, G, uses, nolabs } = await look(j, zip, A), kid = [...new Uint8Array(await crypto.subtle.digest("SHA-256", key))].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 12);
   if (A.here.some((c) => !c.mine && c.id === e.id && A.weeks1(c).includes(s.w1))) throw new Say(`${e.code} is here already, from its Start Here page.`);
   if (!A.dry && navigator.storage && navigator.storage.estimate) {
     const q = await navigator.storage.estimate();
     if (q.quota && q.quota - q.usage < size * 1.1) throw new Say(`There is too little free space on this device: ${e.code} needs ${A.MBS(size)}.`);
-  }
-  let nolabs = false;
-  if (!A.dry && uses.includes("labs") && navigator.onLine) {
-    const r = await fetch(G.links.offline.worker, { method: "HEAD", cache: "no-store" }).catch(() => null);
-    nolabs = !!r && r.status === 404;
-    if (nolabs) {
-      G.links = { credits: G.links.credits || [] };
-      uses.splice(uses.indexOf("labs"), 1);
-      if (uses.includes("r")) uses.splice(uses.indexOf("r"), 1);
-    }
   }
   const cal = calFor(s), of1 = (c) => store.get(c.store + "cal", null) || {}, here = added().filter((c) => (c.of || c.id.slice(2)) === e.id), low = (t) => (t || "").trim().toLowerCase(), months = (d) => d ? inMonth(d).toLowerCase() : "", twin = (o) => low(o.name) === low(s.name) && !!s.name, across = (o) => o.from <= (s.to || s.from) && s.from <= (o.to || o.from), auto = (o) => [months(o.from), months(s.from)].includes(low(s.name)), sites = /* @__PURE__ */ new Map(), same = (c) => !!O.course.site && sites.get(c) === O.course.site, run = [(o) => !!o.from && o.from === s.from, (o, c) => twin(o) && !!o.from && !!s.from && (across(o) || !auto(o) || same(c)), (o, c) => !!o.from && !!s.from && across(o) && same(c) && low(o.name) === months(o.from) && low(s.name) === months(s.from), (o) => (!o.from || !s.from) && (twin(o) || !o.name || !s.name)], seen = s.own ? await Promise.all(here.map(async (c) => sites.set(c, c.site || await (async () => {
     const r = await (await caches.open(c.box)).match(new URL(c.at + "open.json", location.href).href);
@@ -500,8 +499,15 @@ export async function openCourse(file, A, say = () => {
         for (const v of Object.values(x)) if (v && typeof v === "object") await files(v);
       }
     };
+    const lab = async (at, n) => {
+      const L = labFit(JSON.parse(new TextDecoder().decode(await open1(at, "lab" + n))));
+      for (const d of L.data) {
+        odd(/^f[0-9a-f]{8}\.[0-9a-f]{10}\.bin$/.test(d.at), "a lab's data");
+        if (!used.has(d.at)) await open1(d.at, "file");
+      }
+    };
     for (const w of O.weeks) {
-      odd(whole(w.week, 1, 999) && w.kid === kid && (EXACT.test(w.opens || "") ? A.realDate(w.opens.slice(0, 10)) : (s.own ? /^$/ : /^(W\d\dR?)?$/).test(w.opens || "")) && (w.file || w.page), "week " + w.week);
+      odd(whole(w.week, 1, 999) && w.kid === kid && (EXACT.test(w.opens || "") ? A.realDate(w.opens.slice(0, 10)) : (s.own ? /^$/ : /^(W\d\dR?)?$/).test(w.opens || "")) && (w.file || w.page || w.lab), "week " + w.week);
       const n = String(w.week).padStart(2, "0");
       if (w.file) await list2(w.file, "w" + n);
       if (w.page) {
@@ -509,6 +515,7 @@ export async function openCourse(file, A, say = () => {
         PAGES.set(w.week, L);
         await files(L);
       }
+      if (w.lab) await lab(w.lab, n);
     }
     const icon = drawing(new TextDecoder().decode(await take("icon.svg")));
     await put("open.json", JSON.stringify(O), "application/json");
@@ -538,25 +545,7 @@ export async function openCourse(file, A, say = () => {
     }
     odd(names.every((n) => used.has(n)), "files that no page names");
     if (A.dry) return { id, code: e.code, nolabs };
-    const keys = { "00": j.private.key }, fresh = was ? await changes(was, of1(was), { O, cal, PAGES }, A) : null, entry = {
-      ...Object.fromEntries(ENTRY.filter((k) => e[k] !== void 0).map((k) => [k, e[k]])),
-      id,
-      of: e.id,
-      file: true,
-      ...O.course.lms ? { lms: O.course.lms } : {},
-      ...O.course.site ? { site: O.course.site } : {},
-      ...j.asof ? { asof: j.asof } : {},
-      ...j.made ? { made: j.made } : {},
-      at: home,
-      store: `aria:${id}:`,
-      box,
-      uses,
-      version: O.pack,
-      sample: false,
-      work: uses.includes("labs") ? G.links.work || [] : [],
-      ...uses.includes("labs") ? { labs: { cache_prefix: G.links.offline.cache_prefix, scope: G.links.offline.scope, parts: G.links.offline.parts } } : {},
-      icon: "data:image/svg+xml," + encodeURIComponent(icon)
-    };
+    const keys = { "00": j.private.key }, fresh = was ? await changes(was, of1(was), { O, cal, PAGES }, A) : null, entry = { ...Object.fromEntries(ENTRY.filter((k) => e[k] !== void 0).map((k) => [k, e[k]])), id, of: e.id, file: true, ...O.course.lms ? { lms: O.course.lms } : {}, ...O.course.site ? { site: O.course.site } : {}, ...j.asof ? { asof: j.asof } : {}, ...j.made ? { made: j.made } : {}, at: home, store: `aria:${id}:`, box, uses, version: O.pack, sample: false, work: [], icon: "data:image/svg+xml," + encodeURIComponent(icon) };
     store.set("aria-added", added().some((x) => x.id === id) ? added().map((x) => x.id === id ? entry : x) : [...added(), entry]);
     if (!added().some((x) => x.box === box) || !(localStorage.getItem("aria-added") || "").includes(box)) stop("nosave");
     store.set(entry.store + "cal", cal);

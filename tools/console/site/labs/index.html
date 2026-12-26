@@ -1,0 +1,34 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lab</title>
+<style>body{margin:0;background:#fff;color:#1d1d1f;font:16px/1.5 "Source Sans 3",system-ui,sans-serif}#m{max-width:30rem;margin:18vh auto;padding:20px;text-align:center}
+#m button{margin-top:16px;padding:12px 26px;border:0;border-radius:12px;background:#F2B330;color:#181C62;font:inherit;font-weight:700}</style></head><body>
+<div id="m" role="status" hidden><span></span><br><button type="button">Try again</button></div>
+<script>// A lab page from its two halves: the page every lab shares (page.html) and one lab's own words and R code, from its course file.
+// Used by the lab viewer (site/labs/index.html) and, in the build's check, by node.
+const labPage = (L, T) => {
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const b64 = (o) => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
+  const cells = JSON.parse(T.match(/<!--CELLS (.*?) CELLS-->/s)[1]), box = L.boxes, own = (c, n) => ({...c, cellName: c.cellName.replaceAll("@@", n), source: c.source.replaceAll("@@", n)}), all = [];
+  for (let n = box.length; n; n--) all.push(own(cells.widget, n), own(box[n - 1].attr.edit ? cells.box : cells.quiet, n));
+  all.push(cells.prelude);
+  const main = L.html.replace(/\[\[box (\d+)\]\]/g, (_, n) => `<script type="webr-${n}-contents">\n${b64(box[n - 1])}\n<\/script>`);
+  const toc = L.toc.map(([id, t], i) => `  <li><a href="#${esc(id)}" id="toc-${esc(id)}" class="nav-link${i ? "" : " active"}" data-scroll-target="#${esc(id)}">${esc(t)}</a></li>`).join("\n");
+  const maths = /class="math/.test(L.html);
+  const put = {TITLE: esc(L.title), TOC: toc, MAIN: main, MODULE: b64({contents: all}), FILES: b64(L.data.map((d) => "../" + d))};
+  return T.replace(/<!--CELLS .*? CELLS-->/s, "").replace(/<!--MATHS (.*?) MATHS-->/gs, (_, x) => maths ? x : "").replace(/<!--(TITLE|TOC|MAIN|MODULE|FILES)-->/g, (_, k) => put[k]);
+};
+if (typeof module !== "undefined") module.exports = labPage;
+</script>
+<script>
+// The lab viewer: any course's R labs, from its course file. The page around it (Hey Aria) hands over a lab only when its week is open.
+(async () => {
+  const say = (t, again) => { const m = document.getElementById("m"); m.querySelector("span").textContent = t; m.querySelector("button").hidden = !again; m.querySelector("button").onclick = () => location.reload(); m.hidden = false; };
+  let ask = null; try { ask = parent !== window && parent.ARIA_LAB; } catch (e) {}
+  if (!ask) return say("A lab opens inside Hey Aria.");
+  try {
+    const L = await ask(Number((/w=(\d+)/.exec(location.hash) || [])[1])); if (!L) return say("This lab isn't open yet.");
+    const r = await fetch("page.html"); if (!r.ok) throw new Error(r.status); const page = labPage(L, await r.text());
+    window.LAB = {week: L.week, key: L.key, files: L.files};
+    document.open(); document.write(page); document.close();
+  } catch (e) { console.warn(e); say("This isn't saved on this device yet. Connect to the internet, then press Try again.", true); }
+})();
+</script></body></html>

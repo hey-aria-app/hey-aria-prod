@@ -2,15 +2,18 @@
  "id": "console",
  "name": "R console",
  "page": "index.html",
- "licence": "webR (MIT; R itself GPL) and CodeMirror 6 (MIT): LICENCES.txt",
+ "licence": "webR (MIT; R itself GPL), CodeMirror 6 (MIT), and in the lab viewer Quarto (MIT), quarto-live (MIT), Bootstrap (MIT) and MathJax (Apache 2.0): LICENCES.txt",
  "site": "site",
  "facts_in": "r.json",
  "only_build": [
   "sources.json",
   "index",
-  "editor"
+  "editor",
+  "labs",
+  "labs_index.html",
+  "lab_make.js"
  ],
- "what": "R itself; the course labs use it too",
+ "what": "R itself, and the viewer for a course's R labs",
  "databases": [
   "Hey Aria R console files"
  ]

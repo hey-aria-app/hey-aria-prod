@@ -1,0 +1,61 @@
+{
+ "name": "Hey Aria UAT",
+ "short_name": "Aria UAT",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#F2B330",
+ "theme_color": "#6F52C8",
+ "id": "/",
+ "description": "Hey Aria, your course companion: ask her about your courses, in the courses' own words, and keep every deadline in one calendar. Works offline.",
+ "icons": [
+  {
+   "src": "icons/uat-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/uat-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ],
+ "file_handlers": [
+  {
+   "action": "./index.html",
+   "name": "Hey Aria course",
+   "accept": {
+    "application/vnd.hey-aria.course": [
+     ".aria"
+    ]
+   },
+   "icons": [
+    {
+     "src": "icons/uat-192.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  }
+ ],
+ "share_target": {
+  "action": "./share",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "params": {
+   "files": [
+    {
+     "name": "file",
+     "accept": [
+      ".aria",
+      "application/vnd.hey-aria.course",
+      "application/octet-stream",
+      "application/zip",
+      "application/x-zip-compressed"
+     ]
+    }
+   ]
+  }
+ }
+}
