@@ -3529,6 +3529,26 @@ try {
   FRAMED = true;
 }
 document.body.classList.toggle("framed", FRAMED);
+const SIDE = FRAMED && /[#&]side=1(&|$)/.test(location.hash) && (() => {
+  try {
+    return !!parent.ARIA;
+  } catch (e) {
+    return false;
+  }
+})();
+if (SIDE) for (const n of ["localStorage", "sessionStorage"]) {
+  const box = {};
+  try {
+    if (n === "localStorage") Object.assign(box, { ...window[n] });
+  } catch (e) {
+  }
+  for (const [k, f] of Object.entries({ getItem: (k2) => Object.hasOwn(box, k2) && typeof box[k2] === "string" ? box[k2] : null, setItem: (k2, v) => {
+    box[k2] = String(v);
+  }, removeItem: (k2) => {
+    if (typeof box[k2] === "string") delete box[k2];
+  } })) Object.defineProperty(box, k, { value: f });
+  Object.defineProperty(window, n, { value: box, configurable: true });
+}
 const MEM = {};
 const store = {
   get(k, d) {
@@ -3574,13 +3594,13 @@ const realDate = (x) => {
 }
 const PK = window.ARIA_PACKS || { name: "Hey Aria", courses: [] };
 const UAT = !!PK.uat && !!window.ARIA_UAT;
-const FROMFILE = !FRAMED && PK.course_files === "all";
+const FROMFILE = (!FRAMED || SIDE) && PK.course_files === "all";
 const MANIFEST = UAT ? "uat.webmanifest" : "manifest.webmanifest";
 if (UAT) {
   document.querySelector('link[rel="apple-touch-icon"]').href = "icons/uat-192.png";
 }
 const NAME = UAT ? PK.uat.name : PK.name;
-if (window.ARIA_PACKS && !FRAMED) {
+if (window.ARIA_PACKS && (!FRAMED || SIDE)) {
   for (const c of store.get("aria-added", [])) if (c && /^x-[a-z0-9-]+$/.test(c.id) && c.box && !PK.courses.some((x) => x.id === c.id || x.store === c.store)) PK.courses.push({ ...c, mine: true, uses: [...c.uses.filter((u) => u !== "labs" || !c.labs), ...(PK.common || []).filter((u) => !c.uses.includes(u))] });
 }
 const packOf = (id) => PK.courses.find((c) => c.id === id);
@@ -6804,8 +6824,8 @@ function classSaid(s, r) {
   if (!P2 || P2.frag) return "";
   const over2 = (x) => overAt(x.date, x.to), hrs = (x) => hoursOf(x) ? ", " + hoursOf(x) : "", one = (x) => `<b>${esc(x.name)}</b> ${over2(x) ? "was" : "is"} on ${longDay(x.date)}${hrs(x)}`, num = (x) => +(/\d+/.exec(x.name) || [])[0], on = (x) => !!x.from && !over2(x) && overAt(x.date, x.from), next = L0.find((x) => !over2(x) && !on(x)), z = P2.span ? P2.span[1] : P2.dates.length ? Math.max(...P2.dates) : 0, then = next ? ` The next${z && day(next.date) < z ? " from today" : ""}: ${one(next)}.` : "", held = L0.filter(over2);
   const nowOn = L0.find(on), D0 = P2.dates, inD = (x) => P2.span ? day(x.date) >= P2.span[0] && day(x.date) <= P2.span[1] : D0.includes(day(x.date)), pick = (L2, o) => o === "next" ? L2.find((x) => !over2(x) && !on(x)) : o === "previous" || o === "last" && P2.was ? L2.filter(over2).pop() : /last|final/.test(o) ? L2[L2.length - 1] : L2[ORDN[o]];
-  const others = COS().flatMap((c) => modsOf(c).map((m) => ({ c, C: m.cal }))).filter((x) => x.C !== CAL && x.c.code === ME.code), go2 = (f) => {
-    const o = others.find((x) => classOf(x.C).some(f));
+  const others2 = COS().flatMap((c) => modsOf(c).map((m) => ({ c, C: m.cal }))).filter((x) => x.C !== CAL && x.c.code === ME.code), go2 = (f) => {
+    const o = others2.find((x) => classOf(x.C).some(f));
     return o ? `I answer for <b>${esc(codeOf(ME))}</b> here. To ask about <b>${esc(o.c === ME ? ME.code + ", " + runName(o.C) : codeOf(o.c))}</b>, open it in the menu first.` : "";
   };
   const inM = (x) => P2.months.includes(+x.date.slice(5, 7)) && (!P2.year || x.date.startsWith(P2.year)), L = P2.months.length ? L0.filter(inM) : P2.year ? L0.filter((x) => x.date.startsWith(P2.year)) : L0;
@@ -7413,19 +7433,157 @@ async function answerWith(hers, spoken) {
     quotes[i].before(w);
   });
 }
+const sureOf = (h) => !h || h.includes(rich(W.closed)) || /I (couldn't find that|still can't find it) in (the course|your courses)/.test(h) || /<div class="say">I answer for <b>/.test(h) ? 0 : /class="say (unsure|near|teaser)|class="say">R \d+\.\d+ belongs to /.test(h) ? 1 : 3;
+const SIDES = /* @__PURE__ */ new Map(), famOf = (c) => (c.code || "").split(" ")[0], w1Of = (c) => (calOf(c) || {}).w1 || "";
+function sideOf(c) {
+  if (!SIDES.has(c.id)) SIDES.set(c.id, new Promise((ok) => {
+    const f = document.createElement("iframe"), t0 = Date.now();
+    f.hidden = true;
+    f.tabIndex = -1;
+    f.setAttribute("aria-hidden", "true");
+    f.title = codeOf(c);
+    f.src = "index.html#c=" + c.id + "&v=ask&side=1";
+    document.body.append(f);
+    const look = () => {
+      let w = null;
+      try {
+        w = f.contentWindow;
+      } catch (e) {
+      }
+      if (w && w.ARIA && w.ARIA.sure) return ok(w.ARIA);
+      if (Date.now() - t0 > 12e3) {
+        f.remove();
+        SIDES.delete(c.id);
+        return ok(null);
+      }
+      setTimeout(look, 60);
+    };
+    look();
+  }));
+  return SIDES.get(c.id);
+}
+const others = () => FRAMED || ME === ALONE ? [] : COS().filter((c) => c !== ME && c.code);
+const sidesWarm = () => {
+  if (!PHONE && others().length <= 4) others().forEach(sideOf);
+};
+for (const id of ["#qq", "#q", "#qr"]) document.addEventListener("focusin", (e) => {
+  if (e.target.matches && e.target.matches(id)) sidesWarm();
+});
+const codeRe = (c) => "\\b" + c.code.trim().split(/\s+/).map((x) => x.replace(/[^\w]/g, "\\$&").replace(/([a-z])(\d)/i, "$1 ?$2")).join("\\s+") + "\\b(?:'s|’s)?";
+const namedCourse = (q) => ME === ALONE ? null : COS().filter((c) => c.code && new RegExp(codeRe(c), "i").test(q)).sort((a, b) => b.code.length - a.code.length || (b === ME) - (a === ME))[0] || null;
+const unnamed = (q, c) => {
+  const k = codeRe(c);
+  return q.replace(new RegExp(`\\s*\\b(?:for|of|in|from|on) (?:the |my )?${k}(?: (?:course|module))?`, "gi"), "").replace(new RegExp(`\\b(is|are|does|do|has|about) ${k}(?= (?:marked|graded|assessed|taught|about|run|hard|open|over)\\b|\\s*[?.!]*$)`, "gi"), "$1 this course").replace(new RegExp(k, "gi"), "").replace(/\s+([?.,!])/g, "$1").replace(/\s+/g, " ").trim();
+};
+const fromSide = (html, c, far) => {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  const T = t.content;
+  T.querySelectorAll(".mail,.chips,.ctx,[data-notquite],script").forEach((x) => x.remove());
+  T.querySelectorAll('button,a:not([href^="http"])').forEach((x) => {
+    const y = document.createElement("span");
+    y.innerHTML = x.innerHTML;
+    x.replaceWith(y);
+  });
+  T.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+  const d = document.createElement("div");
+  d.append(T);
+  return `<p class="ctx"><span>${far ? `Not in the pages of ${esc(codeOf(ME))}. From your course <b>${esc(codeOf(c))}</b>, which has its own rules` : `From your course <b>${esc(codeOf(c))}</b>`}</span></p>${d.innerHTML}<div class="chips"><button class="mini" data-opencourse="${esc(c.id)}">Open ${esc(codeOf(c))}</button></div>`;
+};
+function replyOwn(q, c, alone) {
+  const body = reply(q, c, alone);
+  if (FRAMED || c.file || c.error || namedCourse(q) !== ME || sureOf(body) === 3) return body;
+  const X = EXPL, b = reply(unnamed(q, ME), c, true);
+  if (sureOf(b) === 3) return b;
+  EXPL = X;
+  return body;
+}
+function wider(q, c, body) {
+  const L = others();
+  if (!L.length || c.file || c.error || !body || /class="say care"/.test(body)) return null;
+  const n = namedCourse(q), said = L.find((x) => body.includes(`To ask about <b>${esc(codeOf(x))}</b>`)), byDay = /\bday \d\b/i.test(q) && UWORD() !== "Day", to = n && n !== ME ? n : said || null;
+  if (!to && !byDay && sureOf(body) === 3) return null;
+  const q2 = to ? unnamed(q, to) : q, own = { html: body.replace(/(I (?:couldn't find that|still can't find it) in )the course's pages/, "$1your courses' pages"), from: null }, get = async (x) => {
+    const A = await sideOf(x);
+    if (!A) return null;
+    let h = "";
+    try {
+      if (SAIDBY !== x) A.fresh();
+      h = A.reply(q2, { nofile: true });
+    } catch (e) {
+    }
+    return { c: x, html: h, sure: A.sure(h), src: /class="src"/.test(h), day: A.unit === "Day" };
+  };
+  const out = (a, far) => ({ html: fromSide(a.html, a.c, far), from: a.c });
+  return (async () => {
+    if (to) {
+      const a = await get(to);
+      return a && a.html && (a.sure || !/I (couldn't find that|still can't find it) in the course/.test(a.html)) ? out(a) : a ? { html: `<div class="say">I couldn't find that in the pages of <b>${esc(codeOf(to))}</b>.</div><div class="chips"><button class="mini" data-opencourse="${esc(to.id)}">Open ${esc(codeOf(to))}</button></div>`, from: to } : own;
+    }
+    const R = (await Promise.all(L.map(get))).filter((a) => a && a.sure === 3 && a.src);
+    if (byDay) {
+      const d = R.filter((a) => a.day);
+      if (d.length === 1) return out(d[0]);
+      if (sureOf(body) === 3) return own;
+    }
+    const sis = R.find((a) => famOf(a.c) === famOf(ME) && w1Of(a.c) === w1Of(ME));
+    if (sis) return out(sis);
+    if (!R.length || /\bthis (course|module|class)\b/i.test(q)) return own;
+    if (R.length === 1) return out(R[0], true);
+    WHICHQ = { q, R };
+    return { html: `<div class="say">Which course do you mean?</div><div class="chips">${R.map((a, i) => `<button class="mini" data-whichcourse="${i}">${esc(codeOf(a.c))}</button>`).join("")}</div>`, from: ME };
+  })();
+}
+let WHICHQ = null, SAIDBY = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-opencourse],[data-whichcourse]");
+  if (!b) return;
+  if (b.dataset.opencourse) return courseUse(b.dataset.opencourse);
+  const a = WHICHQ && WHICHQ.R[+b.dataset.whichcourse];
+  if (!a) return;
+  const h = `<div class="her"><div>${fromSide(a.html, a.c)}</div></div>`;
+  if (b.closest("#qpanel")) bubbleAdd(h);
+  chatAdd(h);
+});
+const LOOKING = `<div class="say"><span class="muted">I'm looking in your other courses…</span></div>`;
+function answered(hers, q, c, body, more) {
+  const X = EXPL, end = (own) => {
+    if (own) {
+      answerWith(hers, readOut);
+      fileWords(hers);
+    }
+  };
+  if (!more) {
+    SAIDBY = null;
+    return end(true);
+  }
+  more.catch(() => ({ html: body, from: null })).then((a) => {
+    for (const h of hers) (h.firstElementChild && h.closest("#qpanel") ? h.firstElementChild : h).innerHTML = a.from ? a.html : playIf(a.html);
+    if (a.from) {
+      CONV.misses = 0;
+      CONV.asked = "";
+      CONV.pending = "";
+      CONV.topic = q;
+      EXPL = null;
+    } else EXPL = X;
+    SAIDBY = a.from;
+    end(!a.from);
+    const t = $("#qpanel .qthread");
+    if (t && hers.some((h) => t.contains(h))) t.scrollTop = t.scrollHeight;
+  });
+}
 function ask(q, c = {}, alone = false) {
   q = q.trim();
   if (!q || ask.q === q && Date.now() - ask.at < 900) return;
   ask.q = q;
   ask.at = Date.now();
   const chat = $("#chat");
-  const body = reply(q, c, alone);
+  const body = replyOwn(q, c, alone), more = wider(q, c, body);
   for (const b of document.querySelectorAll("#starters .st")) if (b.dataset.ask === q) b.classList.add("done");
   const me = meHtml(q, c.file);
-  chatAdd(`${me}<div class="her">${playIf(body)}${c.file && !isCard(body) ? `<p class="ctx">I also used the words of your file, ${esc(c.file.name)}.</p>` : ""}</div>`);
-  const hs = chat.querySelectorAll(".her"), said = hs[hs.length - 1].querySelector(".say");
-  answerWith([hs[hs.length - 1]], readOut);
-  fileWords([hs[hs.length - 1]]);
+  chatAdd(`${me}<div class="her">${more ? LOOKING : playIf(body)}${c.file && !isCard(body) ? `<p class="ctx">I also used the words of your file, ${esc(c.file.name)}.</p>` : ""}</div>`);
+  const hs = chat.querySelectorAll(".her");
+  answered([hs[hs.length - 1]], q, c, body, more);
 }
 let ATTACH = null;
 const CLIP = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
@@ -7527,15 +7685,14 @@ function quick(q, alone = false) {
     showChip();
     return;
   }
-  const c = context(), body = reply(q, c, alone);
+  const c = context(), body = replyOwn(q, c, alone), more = wider(q, c, body);
   const me = meHtml(q, c.file);
   bubbleAdd(me);
-  const her = bubbleAdd(`<div class="her"><div>${playIf(body)}</div></div>`);
-  chatAdd(`${me}<div class="her">${playIf(body)}</div>`);
+  const her = bubbleAdd(`<div class="her"><div>${more ? LOOKING : playIf(body)}</div></div>`);
+  chatAdd(`${me}<div class="her">${more ? LOOKING : playIf(body)}</div>`);
   {
     const hs = $("#chat").querySelectorAll(".her");
-    answerWith([her, hs[hs.length - 1]], readOut);
-    fileWords([her, hs[hs.length - 1]]);
+    answered([her, hs[hs.length - 1]], q, c, body, more);
   }
   ATTACH = null;
   showChip();
@@ -9412,7 +9569,7 @@ async function start() {
     }
     location.reload();
   };
-  if (quick2) setTimeout(async () => {
+  if (quick2 && !SIDE) setTimeout(async () => {
     const was = [JUMP, AS, TODAY, ENDED].join();
     let touched = false;
     for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => {
@@ -9440,14 +9597,14 @@ async function start() {
     } catch (e) {
     }
   }, 300);
-  setTimeout(avLoad, 3e3);
+  if (!SIDE) setTimeout(avLoad, 3e3);
   if (!FRAMED) reader().then((m) => m.look(() => {
     showSave();
     storeSoon();
   })).catch(() => {
   });
-  setTimeout(modelStart, 1e3);
-  window.ARIA = { course: ME.id, courses: () => COS().map((c) => c.id), days: courseDays, newDay, trail: () => TRAIL, weekb: WEEKB, held: HELD, unlocked: [...UNLOCKED], passages: DOCS.length, calendar: CAL, today: TODAY, week: CAL ? weekAt(TODAY) : null, framed: FRAMED, ask, search: (q) => {
+  if (!SIDE) setTimeout(modelStart, 1e3);
+  window.ARIA = { course: ME.id, courses: () => COS().map((c) => c.id), days: courseDays, newDay, trail: () => TRAIL, weekb: WEEKB, held: HELD, unlocked: [...UNLOCKED], passages: DOCS.length, calendar: CAL, today: TODAY, week: CAL ? weekAt(TODAY) : null, framed: FRAMED, ask, sure: sureOf, unit: UWORD(), search: (q) => {
     toolDocs(q);
     return search(q);
   }, search2, quick: quick2, context, voice: VOICE, av: AV, avLoad, vkeys, reply, last: () => EXPL, sortOf, strange, cardFor: (q) => {
