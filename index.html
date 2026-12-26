@@ -664,14 +664,6 @@ body.nobar .top .save[hidden] + #install {
     display: flex;
   }
 }
-@media (min-width:460px) and (max-width:720px) {
-  body:not(.framed) .tabs .tcs {
-    flex-grow: 2.4;
-  }
-  body:not(.framed) .tabs .tcs .nav {
-    flex-basis: 42%;
-  }
-}
 @media (max-width:400px) {
   body:not(.framed) .tabs .nav {
     font-size: 12px;
@@ -2736,22 +2728,70 @@ body.framed .frame {
     padding-left: 0;
     padding-right: 0;
   }
-  .tcs {
-    flex: 1.35 1 0;
-    min-width: 0;
-    display: flex;
+  @media (min-width:360px) {
+    body:not(.framed) .tabs:not(.many) .nav[data-course] {
+      flex: 0 0 auto;
+      padding: 7px 4px 5px;
+    }
+  }
+  body:not(.framed) .tabs.many {
+    justify-content: flex-start;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
     scrollbar-width: none;
-    border-right: 1px solid var(--line);
   }
-  .tcs::-webkit-scrollbar {
+  .tabs.many::-webkit-scrollbar {
     display: none;
   }
-  body:not(.framed) .tabs .tcs .nav {
-    flex: 0 0 74%;
-    scroll-snap-align: center;
+  .tabs.many .tcs {
+    display: contents;
+  }
+  body:not(.framed) .tabs.many .nav {
+    flex: 1 0 auto;
+    min-width: clamp(58px, 18.2vw, 84px);
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .tdiv {
+    flex: none;
+    width: 1px;
+    margin: 10px 3px;
+    background: var(--line);
+  }
+  body:not(.framed) .tabs.many.lt::before,
+  body:not(.framed) .tabs.many.rt::after {
+    content: "›";
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    flex: none;
+    width: 20px;
+    margin-left: -20px;
+    display: grid;
+    place-items: center end;
+    padding-right: 2px;
+    box-sizing: border-box;
+    background:
+      linear-gradient(
+        to right,
+        transparent,
+        var(--bg) 55%);
+    color: var(--shared);
+    font: 700 24px/1 var(--sans);
+    pointer-events: none;
+  }
+  body:not(.framed) .tabs.many.lt::before {
+    content: "‹";
+    right: auto;
+    left: 0;
+    margin: 0 -20px 0 0;
+    place-items: center start;
+    padding: 0 0 0 2px;
+    background:
+      linear-gradient(
+        to left,
+        transparent,
+        var(--bg) 55%);
   }
   .hide-s {
     display: none;
@@ -4958,8 +4998,10 @@ function drawNav() {
   const cs = MENU(), many = cs.length > 1 && !FRAMED, here = isOwn(VIEW), all = placesHtml(SHOWN.filter((p2) => LAYER(p2[0]) === "aria"));
   const crs = ({ c, C, on, end }, k) => `<button class="${k}" data-course="${runKey(c, C)}" ${on && (here || k === "nav" && !OWN.length && VIEW === HOME) ? 'aria-current="page"' : ""} ${k === "crs" ? `aria-pressed="${on}"` : ""} title="${esc(titleOf(c, C))}"><span class="ic" aria-hidden="true"><img src="${esc(iconOf(c))}" alt=""></span><span class="cc">${esc(c.code).replace(/\//g, "/<wbr>")}${twin(c) ? `<small class="sm">${esc(semTag(c, C))}</small>` : ""}${end ? `<small class="sm">Ended</small>` : ""}</span></button>`;
   const mid = cs.length ? `<div role="group" aria-label="Your courses">` + cs.map((x) => crs(x, "crs")).join("") + `</div><hr class="rdiv">` : "";
-  if (many) $("#tabs").innerHTML = `<div class="tcs" role="group" aria-label="Your courses">` + cs.map((x) => crs(x, "nav")).join("") + `</div>` + all;
-  else $("#tabs").innerHTML = (OWN.length ? crs(cs.find((x) => x.on) || { c: ME, C: CAL, on: true }, "nav") : "") + all;
+  const T = $("#tabs"), was = T.scrollLeft;
+  T.classList.toggle("many", many);
+  if (many) T.innerHTML = `<div class="tcs" role="group" aria-label="Your courses">` + cs.map((x) => crs(x, "nav")).join("") + `</div><i class="tdiv" aria-hidden="true"></i>` + all;
+  else T.innerHTML = (OWN.length ? crs(cs.find((x) => x.on) || { c: ME, C: CAL, on: true }, "nav") : "") + all;
   $("#rail").innerHTML = mid + `<div role="group" aria-label="Hey Aria">${all}</div>`;
   railFit();
   const R = $("#crow");
@@ -4970,14 +5012,10 @@ function drawNav() {
     const b = R.querySelector("[aria-current]");
     R.scrollLeft = b.offsetLeft - R.offsetLeft - 40;
   }
-  {
-    const t = $("#tabs .tcs"), b = t && t.querySelector(`[data-course="${runKey(ME, CAL)}"]`);
-    if (b) t.scrollLeft = b.offsetLeft - t.offsetLeft - (t.clientWidth - b.offsetWidth) / 2;
-  }
-  {
-    const t = $("#tabs"), b = t.querySelector("[aria-current]");
-    if (b) t.scrollLeft = b.offsetLeft - t.offsetLeft - 40;
-  }
+  if (FRAMED) {
+    const b = T.querySelector("[aria-current]");
+    if (b) T.scrollLeft = b.offsetLeft - T.offsetLeft - 40;
+  } else if (many) tabsFit(was);
   const p = $("#cpick");
   p.hidden = !many;
   if (many) {
@@ -5002,9 +5040,27 @@ document.addEventListener("click", (e) => {
   goOwn(isOwn(VIEW) ? HOME : LASTOWN || HOME);
   focusPage();
 });
+function tabsEdge() {
+  const t = $("#tabs"), d = t.scrollWidth - t.clientWidth, m = t.classList.contains("many");
+  t.classList.toggle("lt", m && t.scrollLeft > 4);
+  t.classList.toggle("rt", m && d - t.scrollLeft > 4);
+}
+$("#tabs").addEventListener("scroll", tabsEdge, { passive: true });
+function tabsFit(at) {
+  const t = $("#tabs"), b = t.querySelector("[aria-current]") || t.querySelector(`[data-course="${runKey(ME, CAL)}"]`);
+  if (at !== void 0) t.scrollLeft = at;
+  if (!b || !t.clientWidth) return tabsEdge();
+  const x = b.getBoundingClientRect(), y = t.getBoundingClientRect(), more = 30;
+  if (x.left < y.left + more) t.scrollLeft -= y.left + more - x.left;
+  else if (x.right > y.right - more) t.scrollLeft += x.right - y.right + more;
+  tabsEdge();
+}
+addEventListener("resize", () => {
+  if ($("#tabs").classList.contains("many") && !FRAMED) tabsFit();
+});
 $("#tabs").addEventListener("wheel", (e) => {
-  const t = $("#tabs .tcs");
-  if (!t || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+  const t = $("#tabs");
+  if (t.scrollWidth <= t.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
   t.scrollLeft += e.deltaY;
   e.preventDefault();
 }, { passive: false });
