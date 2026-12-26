@@ -3444,7 +3444,8 @@ small:empty {
   <main id="main" tabindex="-1">
     <nav class="crow" id="crow" hidden></nav>
     <div id="boot" role="status"><span class="spin" aria-hidden="true"></span><p id="boott">Opening…</p><button class="mini" id="bootb" hidden onclick="location.reload()">Try again</button></div>
-    <script>
+    <script src="apart.js"></script>
+<script>
 setTimeout(() => {
   const t = document.getElementById("boott");
   if (t && !t.dataset.said) t.textContent = "Still opening. You don't need to do anything.";
@@ -3530,7 +3531,7 @@ const realDate = (x) => {
   }
 }
 const PK = window.ARIA_PACKS || { name: "Hey Aria", courses: [] };
-const UAT = !!PK.uat && location.hostname === PK.uat.host;
+const UAT = !!PK.uat && !!window.ARIA_UAT;
 const FROMFILE = !FRAMED && PK.course_files === "all";
 const MANIFEST = UAT ? "uat.webmanifest" : "manifest.webmanifest";
 if (UAT) {
@@ -3823,7 +3824,7 @@ window.ARIA_LAB = async (w) => {
   };
   const L = JSON.parse(new TextDecoder().decode(await part(x.lab, "lab" + nn(w)))), files = {};
   for (const d of L.data) files[d.name] = await part(d.at, "file");
-  return { week: w, key: KN("lab"), title: L.title, toc: L.toc, html: L.html, boxes: L.boxes, data: L.data.map((d) => d.name), files };
+  return { week: w, key: (window.ARIA_UAT || "") + KN("lab"), title: L.title, toc: L.toc, html: L.html, boxes: L.boxes, data: L.data.map((d) => d.name), files };
 };
 let CAL = store.get(KN("cal"), null);
 const ASP = /^\d{4}-\d\d-\d\d$/.test(P.get("as") || "") ? P.get("as") : null;
@@ -8655,7 +8656,7 @@ function cboxDraw() {
   q(".cbh").textContent = CB.busy ? "" : cHow();
   q("label").classList.toggle("off", CB.busy);
   q("#cfile").disabled = CB.busy;
-  q(".cbs").innerHTML = CB.say || (ME === ALONE ? `Choose the course file from your lecturer or ${esc(LMS)}. Its name ends with <b>.aria</b>. It stays on this device. Or open your course's <b>Start Here</b> page, if it has my button: the course then comes by itself.` + (OWNSTORE && !INSTALLED() ? " Installing me? Do that first, then add your course in the installed app." : "") : "");
+  q(".cbs").innerHTML = CB.say || (ME === ALONE ? `Choose the course file from your lecturer or ${esc(LMS)}. Its name ends with <b>.aria</b>. It stays on this device.` + (OWNSTORE && !INSTALLED() ? " Installing me? Do that first, then add your course in the installed app." : "") : "");
   if (foot) {
     const b = q(`[data-k="${foot}"]`);
     if (b) b.focus({ preventScroll: true });
