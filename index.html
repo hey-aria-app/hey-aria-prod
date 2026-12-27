@@ -1867,7 +1867,8 @@ section.lk > p {
   gap: 3px;
 }
 .dots3 i,
-.calkey i {
+.calkey i,
+.sg i {
   width: 7px;
   height: 7px;
   border-radius: 1px;
@@ -1875,21 +1876,24 @@ section.lk > p {
   display: inline-block;
 }
 .dots3 .cls,
-.calkey .cls {
+.calkey .cls,
+.sg .cls {
   width: 15px;
   height: 5px;
   border-radius: 3px;
   background: var(--course);
 }
 .dots3 .due,
-.calkey .due {
+.calkey .due,
+.sg .due {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #D0021B;
 }
 .dots3 .my,
-.calkey .my {
+.calkey .my,
+.sg .my {
   background: #E09A00;
   transform: rotate(45deg);
 }
@@ -1933,7 +1937,8 @@ section.lk > p {
 .calkey i {
   margin: 0 3px 1px 10px;
 }
-.calkey .hol {
+.calkey .hol,
+.sg b {
   display: inline-block;
   min-width: 24px;
   text-align: center;
@@ -2019,28 +2024,37 @@ section.lk > p {
   display: block;
   color: var(--mute);
 }
-.calx .k-holiday {
-  border-color: #6B21A8;
+.calx .sgn {
+  border-left: 0;
+  padding-left: 0;
 }
-.calx .k-last {
-  border-color: #D0021B;
+.sgn > span:nth-child(2) {
+  flex: 1;
 }
-.calx .k-exam {
-  border-color: #e07b39;
+.sg {
+  flex: none;
+  width: 26px;
+  height: 21px;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.calx .k-event,
-.calx .k-eve {
-  border-color: #1D7FE0;
+.k-my .sg {
+  align-self: center;
 }
-.calx .k-due {
-  border-color: #D0021B;
+.sg .exm {
+  background: #ffe6d6;
+  height: 21px;
 }
-.calx .k-mod,
-.calx .k-cls {
+.sg .last {
+  background: none;
+  color: inherit;
+  border: 2px solid #C8102E;
+  line-height: 1.2;
+}
+.calx .k-mod {
   border-color: var(--course);
-}
-.calx .k-my {
-  border-color: #E09A00;
 }
 .calsrc {
   font-size: 13px;
@@ -4019,10 +4033,11 @@ const past = (c) => {
   const M = modsOf(c);
   return !!c.file && M.length > 0 && !!TODAY && M.every((m) => TODAY >= endDay(m.cal, c));
 };
+const AZ = (a, b) => String(a || "").localeCompare(String(b || ""), "en", { numeric: true, sensitivity: "base" });
 const MENU = () => COS().flatMap((c, i) => {
   const M = modsOf(c);
   return (M.length ? M.map((m) => m.cal) : [calOf(c)]).map((C) => ({ c, C, i, on: c === ME && (!CAL || !C || C.w1 === CAL.w1), end: C ? !!TODAY && TODAY >= endDay(C, c) : past(c) }));
-}).filter((x) => !FRAMED || x.c !== ME || x.on).sort((a, b) => a.end - b.end || (a.c.code === b.c.code && a.C && b.C && a.C.w1 !== b.C.w1 ? a.C.w1 < b.C.w1 ? -1 : 1 : a.i - b.i));
+}).filter((x) => !FRAMED || x.c !== ME || x.on).sort((a, b) => a.end - b.end || AZ(a.c.code, b.c.code) || AZ(a.c.title, b.c.title) || AZ(a.C && a.C.w1, b.C && b.C.w1) || a.i - b.i);
 const runKey = (c, C) => c.id + " " + (C ? C.w1 : "");
 const modName = (C, c = ME) => [c.code, runName(C)].filter(Boolean).join(", ");
 const NOWEEKS = () => {
@@ -4142,7 +4157,7 @@ const OVERONLY = (c) => {
 const lastDays = () => COS().flatMap((c) => calOf(c) && !OVERONLY(c) && lastOpen(calOf(c), c) < Infinity ? [[c, lastOpen(calOf(c), c)]] : []);
 function calList(s) {
   const [a, z] = calMonth(s.y, s.m);
-  const rng = (x, y) => dstr(x) + (y > x ? " to " + dstr(y) : ""), li = (d, k, b, x, small, act) => [d, `<li class="k-${k}"><span><b>${b}</b> ${x}${small ? `<small>${esc(small)}</small>` : ""}</span>${act || ""}</li>`];
+  const rng = (x, y) => dstr(x) + (y > x ? " to " + dstr(y) : ""), sign = (d, k) => k === "holiday" || k === "last" ? `<b class="${k === "last" ? "last" : "hol"}">${new Date(d * 864e5).getUTCDate()}</b>` : k === "exam" ? '<b class="exm"></b>' : k === "ntu" ? "" : `<i class="${["cls", "due", "my"].includes(k) ? k : ""}"></i>`, li = (d, k, b, x, small, act) => [d, `<li class="sgn k-${k}"><span class="sg" aria-hidden="true">${sign(d, k)}</span><span><b>${b}</b> ${x}${small ? `<small>${esc(small)}</small>` : ""}</span>${act || ""}</li>`];
   const L = uniDays(a, z).map((x) => li(day(x.d), x.k, rng(day(x.d), day(x.e || x.d)), esc(x.t) + (x.k === "holiday" ? ", public holiday" : ""), x.n));
   for (const { cal: C } of s.adm ? [] : COS().flatMap(modsOf)) if (C.own && !classOf(C).length) {
     for (const [k, t] of [["from", "First day"], ["to", "Last day"]]) if (C.own[k] && !(k === "to" && C.own.to === C.own.from) && day(C.own[k]) >= a && day(C.own[k]) <= z) {
@@ -4322,7 +4337,7 @@ function renderCalendar() {
   const cs = COS(), runs2 = (c) => c === ME ? !!LIVECAL() : modsOf(c).some((m) => TODAY < endDay(m.cal, c));
   const noted = cs.filter((c) => c.note && (runs2(c) || c === ME && !CAL)), notes = [...new Set(noted.map((c) => c.note))].map((n) => {
     const L = noted.filter((c) => c.note === n).map((c) => codeOf(c));
-    return " " + esc((L.length < cs.length ? L.join(", ") + ": " : "") + n);
+    return " " + esc((L.length < cs.length ? L.sort(AZ).join(", ") + ": " : "") + n);
   }).join("");
   $("#v-calendar").innerHTML = head("Calendar", "", "", "h-calendar") + `<p id="tabnow"></p><div class="staff adm" data-calbox="tab"><div id="tabcal" class="calbox"></div><div class="admside"><p id="tabsel" role="status"></p><form id="evform"><label for="evt"><b>Add an event</b><span class="sr"> on <span id="evday"></span></span></label><input id="evt" maxlength="80" autocomplete="off" placeholder="e.g. Team meeting"><div class="evrow"><label for="evh">Time (optional)</label><input id="evh" type="time"><button class="tb fill">Add</button></div><p class="muted" id="evsay" role="status"></p></form><p class="muted">Your events stay on this device only.${CAL || ME === ALONE && FROMFILE ? "" : ` Your ${cs.length > 1 && ME.code ? esc(ME.code) : "course"} deadlines show here too once I'm installed from the Start Here page on ${esc(LMS)}.`}${notes}</p></div><div id="tablist" class="callist"></div></div>`;
   tabDraw();
