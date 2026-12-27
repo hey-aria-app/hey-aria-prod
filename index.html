@@ -4034,10 +4034,16 @@ const past = (c) => {
   return !!c.file && M.length > 0 && !!TODAY && M.every((m) => TODAY >= endDay(m.cal, c));
 };
 const AZ = (a, b) => String(a || "").localeCompare(String(b || ""), "en", { numeric: true, sensitivity: "base" });
+const semOfRun = (C) => {
+  if (!C) return 0;
+  if (!C.own) return day(C.w1);
+  const x = C.own.from || C.own.until || C.own.to;
+  return x ? Math.max(...semesters().map((s) => s.w1).filter((w) => w - 7 <= day(x)), 0) || day(x) : 0;
+};
 const MENU = () => COS().flatMap((c, i) => {
   const M = modsOf(c);
   return (M.length ? M.map((m) => m.cal) : [calOf(c)]).map((C) => ({ c, C, i, on: c === ME && (!CAL || !C || C.w1 === CAL.w1), end: C ? !!TODAY && TODAY >= endDay(C, c) : past(c) }));
-}).filter((x) => !FRAMED || x.c !== ME || x.on).sort((a, b) => a.end - b.end || AZ(a.c.code, b.c.code) || AZ(a.c.title, b.c.title) || AZ(a.C && a.C.w1, b.C && b.C.w1) || a.i - b.i);
+}).filter((x) => !FRAMED || x.c !== ME || x.on).sort((a, b) => a.end - b.end || semOfRun(b.C) - semOfRun(a.C) || AZ(a.c.code, b.c.code) || AZ(a.c.title, b.c.title) || a.i - b.i);
 const runKey = (c, C) => c.id + " " + (C ? C.w1 : "");
 const modName = (C, c = ME) => [c.code, runName(C)].filter(Boolean).join(", ");
 const NOWEEKS = () => {
@@ -4335,9 +4341,9 @@ function calShow() {
 function renderCalendar() {
   calAt(TAB, isoOf(nowDay()));
   const cs = COS(), runs2 = (c) => c === ME ? !!LIVECAL() : modsOf(c).some((m) => TODAY < endDay(m.cal, c));
-  const noted = cs.filter((c) => c.note && (runs2(c) || c === ME && !CAL)), notes = [...new Set(noted.map((c) => c.note))].map((n) => {
+  const noted = [...new Set(MENU().map((x) => x.c))].filter((c) => cs.includes(c)).filter((c) => c.note && (runs2(c) || c === ME && !CAL)), notes = [...new Set(noted.map((c) => c.note))].map((n) => {
     const L = noted.filter((c) => c.note === n).map((c) => codeOf(c));
-    return " " + esc((L.length < cs.length ? L.sort(AZ).join(", ") + ": " : "") + n);
+    return " " + esc((L.length < cs.length ? L.join(", ") + ": " : "") + n);
   }).join("");
   $("#v-calendar").innerHTML = head("Calendar", "", "", "h-calendar") + `<p id="tabnow"></p><div class="staff adm" data-calbox="tab"><div id="tabcal" class="calbox"></div><div class="admside"><p id="tabsel" role="status"></p><form id="evform"><label for="evt"><b>Add an event</b><span class="sr"> on <span id="evday"></span></span></label><input id="evt" maxlength="80" autocomplete="off" placeholder="e.g. Team meeting"><div class="evrow"><label for="evh">Time (optional)</label><input id="evh" type="time"><button class="tb fill">Add</button></div><p class="muted" id="evsay" role="status"></p></form><p class="muted">Your events stay on this device only.${CAL || ME === ALONE && FROMFILE ? "" : ` Your ${cs.length > 1 && ME.code ? esc(ME.code) : "course"} deadlines show here too once I'm installed from the Start Here page on ${esc(LMS)}.`}${notes}</p></div><div id="tablist" class="callist"></div></div>`;
   tabDraw();
