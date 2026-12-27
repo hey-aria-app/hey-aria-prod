@@ -4337,7 +4337,7 @@ function renderCalendar() {
     const L = noted.filter((c) => c.note === n).map((c) => codeOf(c));
     return " " + esc((L.length < cs.length ? L.join(", ") + ": " : "") + n);
   }).join("");
-  $("#v-calendar").innerHTML = head("Calendar", "", "", "h-calendar") + `<p id="tabnow"></p><div class="staff adm" data-calbox="tab"><div id="tabcal" class="calbox"></div><div class="admside"><p id="tabsel" role="status"></p><form id="evform"><label for="evt"><b>Add an event</b><span class="sr"> on <span id="evday"></span></span></label><input id="evt" maxlength="80" autocomplete="off" placeholder="e.g. Team meeting"><div class="evrow"><label for="evh">Time (optional)</label><input id="evh" type="time"><button class="tb fill">Add</button></div><p class="muted" id="evsay" role="status"></p></form><p class="muted">Your events stay on this device only.${CAL ? "" : ` Your ${cs.length > 1 && ME.code ? esc(ME.code) : "course"} deadlines show here too once ${ME === ALONE && FROMFILE ? "you add your course" : `I'm installed from the Start Here page on ${esc(LMS)}`}.`}${notes}</p>${ME === ALONE && FROMFILE ? ADDBTN : ""}</div><div id="tablist" class="callist"></div></div>`;
+  $("#v-calendar").innerHTML = head("Calendar", "", "", "h-calendar") + `<p id="tabnow"></p><div class="staff adm" data-calbox="tab"><div id="tabcal" class="calbox"></div><div class="admside"><p id="tabsel" role="status"></p><form id="evform"><label for="evt"><b>Add an event</b><span class="sr"> on <span id="evday"></span></span></label><input id="evt" maxlength="80" autocomplete="off" placeholder="e.g. Team meeting"><div class="evrow"><label for="evh">Time (optional)</label><input id="evh" type="time"><button class="tb fill">Add</button></div><p class="muted" id="evsay" role="status"></p></form><p class="muted">Your events stay on this device only.${CAL ? "" : ` Your ${cs.length > 1 && ME.code ? esc(ME.code) : "course"} deadlines show here too once ${ME === ALONE && FROMFILE ? "you add your course in <b>About</b>" : `I'm installed from the Start Here page on ${esc(LMS)}`}.`}${notes}</p>${ME === ALONE && FROMFILE ? ADDBTN : ""}</div><div id="tablist" class="callist"></div></div>`;
   tabDraw();
   try {
     const k = JSON.parse(sessionStorage.getItem("aria-evt") || "null");
@@ -5491,10 +5491,7 @@ function renderAsk() {
   const say = ENDED ? g.ended || W.closed : STALE && !UNLOCKED.size ? `My key is from another run of the course, so it doesn't open this one.` : W.hi, box = ME === ALONE && FROMFILE;
   const more = ENDED ? NEXTONE() : STALE && !UNLOCKED.size ? `<p>${wayIn()}</p>` : !CAL && !box ? `<p>${wayIn()}</p>` : "";
   $("#askhead").innerHTML = (ME.sample ? `<p class="samp">Sample course: made up, not a real NTU course</p>` : "") + head("Ask Aria", "") + (USES.labs ? "" : modAdded()) + hello(say, more);
-  if (box) {
-    $("#askhead").append(CBOX);
-    cboxDraw();
-  }
+  if (box) $("#askhead").insertAdjacentHTML("beforeend", "<p>Add your course in <b>About</b>.</p>" + ADDBTN);
   voiceLabel();
   if (!PHONE) setTimeout(() => $("#q").focus({ preventScroll: true }), 50);
 }
@@ -6967,7 +6964,7 @@ const heartNote = () => {
   return `<div class="say care"><p><b>If something is weighing on you, please talk to someone.</b></p><p>${esc(c.who)}: <a style="white-space:nowrap" href="tel:${esc(c.phone.replace(/[^+\d]/g, ""))}"><b>${esc(c.phone)}</b></a>. <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.link)} ↗</a></p></div>`;
 };
 let MAILN = 0;
-const NOCOURSE = FROMFILE ? `<div class="say">I can't answer that yet, because no course is here. Add your course in About, then ask me again.</div>${ADDBTN}` : `<div class="say">I can't answer that yet, because no course is here. Open me once from your course's Start Here page, then ask me again.</div>`;
+const NOCOURSE = FROMFILE ? `<div class="say">I can't answer that yet, because no course is here. Add your course in <b>About</b>, then ask me again.</div>${ADDBTN}` : `<div class="say">I can't answer that yet, because no course is here. Open me once from your course's Start Here page, then ask me again.</div>`;
 function mailDraft(q, c = {}, fold2 = false) {
   q = q.trim().replace(/\s+/g, " ");
   q = q.charAt(0).toUpperCase() + q.slice(1);
