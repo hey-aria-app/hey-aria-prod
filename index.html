@@ -2042,16 +2042,6 @@ section.lk > p {
 .calx .k-my {
   border-color: #E09A00;
 }
-.calold {
-  margin: 6px 0 0;
-  font-size: 14px;
-}
-.calold summary {
-  cursor: pointer;
-  color: var(--main);
-  font-weight: 600;
-  padding: 6px 0;
-}
 .calsrc {
   font-size: 13px;
   margin: 8px 0 0;
@@ -4153,7 +4143,7 @@ const lastDays = () => COS().flatMap((c) => calOf(c) && !OVERONLY(c) && lastOpen
 function calList(s) {
   const [a, z] = calMonth(s.y, s.m);
   const rng = (x, y) => dstr(x) + (y > x ? " to " + dstr(y) : ""), li = (d, k, b, x, small, act) => [d, `<li class="k-${k}"><span><b>${b}</b> ${x}${small ? `<small>${esc(small)}</small>` : ""}</span>${act || ""}</li>`];
-  const L = uniDays(a, z).map((x) => li(day(x.d), x.k, rng(day(x.d), day(x.e || x.d)), esc(x.t) + (x.k === "holiday" ? ", public holiday" : ""), x.n).concat(day(x.e || x.d)));
+  const L = uniDays(a, z).map((x) => li(day(x.d), x.k, rng(day(x.d), day(x.e || x.d)), esc(x.t) + (x.k === "holiday" ? ", public holiday" : ""), x.n));
   for (const { cal: C } of s.adm ? [] : COS().flatMap(modsOf)) if (C.own && !classOf(C).length) {
     for (const [k, t] of [["from", "First day"], ["to", "Last day"]]) if (C.own[k] && !(k === "to" && C.own.to === C.own.from) && day(C.own[k]) >= a && day(C.own[k]) <= z) {
       const c = COS().find((c2) => modsOf(c2).some((m) => m.cal === C));
@@ -4173,9 +4163,7 @@ function calList(s) {
   }
   const src = UNI ? `<a href="${esc(UNI.url)}" target="_blank" rel="noopener">${esc(UNI.source)}</a>` : "", ay = s.m >= 7 ? s.y : s.y - 1, yr = `AY${ay}/${nn((ay + 1) % 100)}`, of = (UNI && UNI.semesters || []).find((x) => x.name.startsWith(yr));
   L.sort((x, y) => x[0] - y[0]);
-  const now = nowDay(), ul = (l) => l.length ? `<ul class="calx">${l.map((x) => x[1]).join("")}</ul>` : "";
-  const old = s.adm || now < a || now > z ? [] : L.filter((x) => (x[2] || x[0]) < now && !x[1].startsWith('<li class="k-exam"'));
-  return ul(L.filter((x) => !old.includes(x))) + (old.length ? `<details class="calold"><summary>Earlier this month (${old.length})</summary>${ul(old)}</details>` : "") + `<p class="muted calsrc">${of ? `From ${src}, ${yr}: ${of.indicative ? `indicative${of.confirm ? `, NTU confirms it in ${esc(of.confirm)}` : ""}` : "confirmed"}.` : `NTU's calendar for ${yr} is not here yet${semesters().some((x) => x.mine && !x.name && x.w1 - 7 <= z && x.end >= a) ? ", so these weeks are worked out from Week 1" : ""}.`}</p>`;
+  return (L.length ? `<ul class="calx">${L.map((x) => x[1]).join("")}</ul>` : "") + `<p class="muted calsrc">${of ? `From ${src}, ${yr}: ${of.indicative ? `indicative${of.confirm ? `, NTU confirms it in ${esc(of.confirm)}` : ""}` : "confirmed"}.` : `NTU's calendar for ${yr} is not here yet${semesters().some((x) => x.mine && !x.name && x.w1 - 7 <= z && x.end >= a) ? ", so these weeks are worked out from Week 1" : ""}.`}</p>`;
 }
 const dayNote = (iso) => {
   const d = day(iso), L = [...uniDays(d, d).map((x) => esc(x.t) + (x.k === "holiday" ? " (public holiday)" : ""))];
@@ -4329,7 +4317,6 @@ function calShow() {
   e.style.scrollMarginBottom = "130px";
   e.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
-const ADDBTN = `<p><button type="button" class="tb fill" data-go="about" data-to="mycourses">Add my course</button></p>`;
 function renderCalendar() {
   calAt(TAB, isoOf(nowDay()));
   const cs = COS(), runs2 = (c) => c === ME ? !!LIVECAL() : modsOf(c).some((m) => TODAY < endDay(m.cal, c));
@@ -4337,7 +4324,7 @@ function renderCalendar() {
     const L = noted.filter((c) => c.note === n).map((c) => codeOf(c));
     return " " + esc((L.length < cs.length ? L.join(", ") + ": " : "") + n);
   }).join("");
-  $("#v-calendar").innerHTML = head("Calendar", "", "", "h-calendar") + `<p id="tabnow"></p><div class="staff adm" data-calbox="tab"><div id="tabcal" class="calbox"></div><div class="admside"><p id="tabsel" role="status"></p><form id="evform"><label for="evt"><b>Add an event</b><span class="sr"> on <span id="evday"></span></span></label><input id="evt" maxlength="80" autocomplete="off" placeholder="e.g. Team meeting"><div class="evrow"><label for="evh">Time (optional)</label><input id="evh" type="time"><button class="tb fill">Add</button></div><p class="muted" id="evsay" role="status"></p></form><p class="muted">Your events stay on this device only.${CAL ? "" : ` Your ${cs.length > 1 && ME.code ? esc(ME.code) : "course"} deadlines show here too once ${ME === ALONE && FROMFILE ? "you add your course in <b>About</b>" : `I'm installed from the Start Here page on ${esc(LMS)}`}.`}${notes}</p>${ME === ALONE && FROMFILE ? ADDBTN : ""}</div><div id="tablist" class="callist"></div></div>`;
+  $("#v-calendar").innerHTML = head("Calendar", "", "", "h-calendar") + `<p id="tabnow"></p><div class="staff adm" data-calbox="tab"><div id="tabcal" class="calbox"></div><div class="admside"><p id="tabsel" role="status"></p><form id="evform"><label for="evt"><b>Add an event</b><span class="sr"> on <span id="evday"></span></span></label><input id="evt" maxlength="80" autocomplete="off" placeholder="e.g. Team meeting"><div class="evrow"><label for="evh">Time (optional)</label><input id="evh" type="time"><button class="tb fill">Add</button></div><p class="muted" id="evsay" role="status"></p></form><p class="muted">Your events stay on this device only.${CAL || ME === ALONE && FROMFILE ? "" : ` Your ${cs.length > 1 && ME.code ? esc(ME.code) : "course"} deadlines show here too once I'm installed from the Start Here page on ${esc(LMS)}.`}${notes}</p></div><div id="tablist" class="callist"></div></div>`;
   tabDraw();
   try {
     const k = JSON.parse(sessionStorage.getItem("aria-evt") || "null");
@@ -5491,7 +5478,6 @@ function renderAsk() {
   const say = ENDED ? g.ended || W.closed : STALE && !UNLOCKED.size ? `My key is from another run of the course, so it doesn't open this one.` : W.hi, box = ME === ALONE && FROMFILE;
   const more = ENDED ? NEXTONE() : STALE && !UNLOCKED.size ? `<p>${wayIn()}</p>` : !CAL && !box ? `<p>${wayIn()}</p>` : "";
   $("#askhead").innerHTML = (ME.sample ? `<p class="samp">Sample course: made up, not a real NTU course</p>` : "") + head("Ask Aria", "") + (USES.labs ? "" : modAdded()) + hello(say, more);
-  if (box) $("#askhead").insertAdjacentHTML("beforeend", "<p>Add your course in <b>About</b>.</p>" + ADDBTN);
   voiceLabel();
   if (!PHONE) setTimeout(() => $("#q").focus({ preventScroll: true }), 50);
 }
@@ -6964,7 +6950,7 @@ const heartNote = () => {
   return `<div class="say care"><p><b>If something is weighing on you, please talk to someone.</b></p><p>${esc(c.who)}: <a style="white-space:nowrap" href="tel:${esc(c.phone.replace(/[^+\d]/g, ""))}"><b>${esc(c.phone)}</b></a>. <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.link)} ↗</a></p></div>`;
 };
 let MAILN = 0;
-const NOCOURSE = FROMFILE ? `<div class="say">I can't answer that yet, because no course is here. Add your course in <b>About</b>, then ask me again.</div>${ADDBTN}` : `<div class="say">I can't answer that yet, because no course is here. Open me once from your course's Start Here page, then ask me again.</div>`;
+const NOCOURSE = FROMFILE ? `<div class="say">I can't answer that yet, because no course is here. Add your course in <b>About</b>, then ask me again.</div>` : `<div class="say">I can't answer that yet, because no course is here. Open me once from your course's Start Here page, then ask me again.</div>`;
 function mailDraft(q, c = {}, fold2 = false) {
   q = q.trim().replace(/\s+/g, " ");
   q = q.charAt(0).toUpperCase() + q.slice(1);
