@@ -71,7 +71,7 @@
     };
   }
 })();
-const CACHE = "aria-lab-9dfa14de8e25";
+const CACHE = "aria-lab-4eb26ac87c8e";
 const FILES = ["./", "404.html", "add/add.js", "add/open.js", "add/read.js", "addpack.js", "apart.js", "aria/aria-blink.png", "aria/aria.png", "calendar.json", "fonts/SourceCodePro-Regular.woff2", "fonts/SourceSans3-Bold.woff2", "fonts/SourceSans3-Regular.woff2", "fonts/SourceSans3-Semibold.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/uat-192.png", "icons/uat-512.png", "index.html", "manifest.webmanifest", "model/model.js", "model/model.json", "own/guide.json", "own/open.json", "packs.js", "reader/reader.js", "reader/reader.json", "tools/console/LICENCES.txt", "tools/console/LICENSE-CodeMirror.txt", "tools/console/LICENSE-R.txt", "tools/console/LICENSE-webR.txt", "tools/console/icon.svg", "tools/console/index.html", "tools/console/site.json", "tools/console/tool.json", "tools/python/LICENCES.txt", "tools/python/icon.svg", "tools/python/index.html", "tools/python/site.json", "tools/python/start.py", "tools/python/tool.json", "uat.webmanifest"];
 const PREFIX = "aria-lab-";
 const OWN = /* @__PURE__ */ new Set(["", "share", "add", "addpack.js", "apart.js", "aria", "calendar.json", "fonts", "icons", "index.html", "manifest.webmanifest", "model", "own", "packs.js", "reader", "sw.js", "tools", "uat.webmanifest", "version.json", "voice"]);

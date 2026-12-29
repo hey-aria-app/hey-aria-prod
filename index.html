@@ -3580,7 +3580,7 @@ const store = {
 };
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1, PHONE = IOS || /Android/.test(UA), TABLET = PHONE && (/iPad|Macintosh/.test(UA) || /Android/.test(UA) && !/Mobile/.test(UA));
 const INSTALLED = () => matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
-const INSIDE = !FRAMED && !INSTALLED() && (/; wv\)/.test(UA) || IOS && /AppleWebKit/.test(UA) && !/Safari\//.test(UA));
+const INSIDE = !FRAMED && !INSTALLED() && (/; wv\)/.test(UA) || /Android/.test(UA) && !("Notification" in window) || IOS && /AppleWebKit/.test(UA) && !/Safari\//.test(UA));
 const OWNSTORE = IOS || /Safari/.test(UA) && !/Chrome|Chromium|Edg|OPR|Android/.test(UA);
 const P = new URLSearchParams(location.hash.slice(1));
 const realDate = (x) => {
@@ -8455,7 +8455,7 @@ function bigCard(t, sec) {
     if (x) x.onclick = f;
   };
   sec.dataset.url = "";
-  const S = FRAMED ? [`<p>${name} can't be saved inside ${esc(LMS)}.</p>`, `Open in a new tab ↗`, () => openTab("index.html#" + handover() + "v=" + t.id)] : b.state === "fetching" ? [`<p id="bigsay">Saving ${name} on this device: <b>${m(b.have)} MB of ${mb} MB</b>.</p><progress max="100" value="${Math.floor(100 * b.have / b.want)}" aria-label="Saving ${name}"></progress><p class="muted">A break does no harm: it goes on where it stopped. You can use everything else meanwhile.</p>`, "Stop", () => {
+  const S = FRAMED ? [`<p>This window is only a try-out. ${name} runs in the full app, which keeps it on your device.</p><p class="muted">Already installed? Open me from your apps: nothing is fetched again.</p>`, `Open ${esc(NAME)} ↗`, () => openTab("index.html#" + handover() + "v=" + t.id)] : INSIDE ? [`<p>You are inside another app. ${name} runs in the full app, which keeps it on your device.</p><p class="muted">Already installed? Open me from your apps: nothing is fetched again.</p>`, `Open me in ${REALB}`, () => installCard(true)] : b.state === "fetching" ? [`<p id="bigsay">Saving ${name} on this device: <b>${m(b.have)} MB of ${mb} MB</b>.</p><progress max="100" value="${Math.floor(100 * b.have / b.want)}" aria-label="Saving ${name}"></progress><p class="muted">A break does no harm: it goes on where it stopped. You can use everything else meanwhile.</p>`, "Stop", () => {
     b.stop = true;
   }, 1] : b.state === "lost" ? [`<p><b>${m(b.have)} MB of ${mb} MB is saved.</b> The rest goes on by itself when you're back online.</p>`] : b.state === "stopped" && b.why === "new" ? [`<p>A newer ${name} is ready. Reload this page to get it.</p>`, "Reload", () => location.reload()] : b.state === "stopped" ? [`<p>${b.why === "site" ? "A file didn't arrive as it should. This is a fault on the website, not on your device: try again later." : "The download stopped."} <b>${m(b.have)} MB of ${mb} MB is saved.</b></p>`, "Go on", () => bigGet(t)] : b.state === "room" ? [`<p>There isn't enough free space on this device to save ${name}. Free about ${mb} MB, then press Try again.</p>`, "Try again", () => bigGet(t)] : !navigator.onLine ? [`<p>This page isn't saved on this device yet, and there is no internet. Connect to the internet, then press Try again.</p>`, "Try again", () => renderTool()] : [`<p>Write and run ${name} here, in a notebook. It needs <b>one download of about ${mb} MB</b>, then works with no internet. On mobile data, you may prefer to wait for Wi-Fi.</p>${isCommon(t.id) ? "<p>Use it for any of your work, during your courses and after them.</p>" : (W.tools || {})[t.id] ? `<p>${esc(W.tools[t.id])}</p>` : ""}`, `Get ${name} (${mb} MB)`, () => bigGet(t)];
   const was = sec.querySelector("progress");
@@ -8492,7 +8492,7 @@ function renderTool() {
       });
       return;
     }
-    if (FRAMED || !b.old && !["saved", "open"].includes(b.state)) {
+    if (FRAMED || INSIDE || !b.old && !["saved", "open"].includes(b.state)) {
       $("#main").classList.remove("wide");
       bigCard(t, sec);
       bigAgain(t).catch(() => {
@@ -8747,7 +8747,7 @@ function creditsOwn() {
   }, a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
   return `<li><b>R inside this app</b>: ${a("https://github.com/r-wasm/webr", "webR")} (MIT) and ${a("https://www.r-project.org/Licenses/", "R")} (GPL). The source code of both is on webR's page.${off("console")}</li>` + ((PK.tools || []).some((t) => t.id === "python") ? `<li><b>Python inside this app</b>: ${a("https://www.python.org/psf/license/", "Python")} (PSF Licence), ${a("https://jupyterlite.readthedocs.io/", "JupyterLite")} (BSD) and ${a("https://pyodide.org/", "Pyodide")} (MPL 2.0), with NumPy and pandas (BSD), Matplotlib (its own licence, based on PSF) and others. ${a("tools/python/LICENCES.txt", "The full list")}${off("python")}</li>` : "") + `<li><b>Fonts</b>: Source Sans 3 and Source Code Pro (SIL Open Font Licence).</li><li><b>My voice</b>: Kokoro-82M (Apache 2.0).</li><li><b>Language model</b>: Qwen3-1.7B (Apache 2.0), run by wllama (MIT).${off("model")}</li><li><b>Reading PDFs and pictures</b>: pdf.js and Tesseract (Apache 2.0).</li>`;
 }
-const HOWTO = IOS ? "In Safari, press Share, then <b>Add to Home Screen</b>." : /Android/.test(UA) ? "Press Chrome's menu ⋮, then <b>Install</b> or <b>Add to Home screen</b>." : /Firefox/.test(UA) ? "Open this page in Chrome, Edge or Safari to install it." : /Safari/.test(UA) && !/Chrome|Chromium|Edg/.test(UA) ? "Press <b>File › Add to Dock</b>." : "Press the install icon at the right end of the address bar.";
+const HOWTO = IOS ? "In Safari, press Share, then <b>Add to Home Screen</b>." : /Android/.test(UA) ? "Press Chrome's menu ⋮, then the line with <b>Install</b> or <b>Add to Home screen</b> in it." : /Firefox/.test(UA) ? "Open this page in Chrome, Edge or Safari to install it." : /Safari/.test(UA) && !/Chrome|Chromium|Edg/.test(UA) ? "Press <b>File › Add to Dock</b>." : "Press the install icon at the right end of the address bar.";
 function installBtn() {
   $("#install").hidden = INSTALLED() || FRAMED;
 }
@@ -8789,7 +8789,8 @@ function installCard(stay) {
       b.innerHTML = `<p>${wayIn()}</p>`;
       return;
     }
-    b.innerHTML = PROMPT ? `<button class="tb gold" id="instgo">Install</button>` : late || IOS ? `<p>${HOWTO}</p><p class="muted">Already installed? Open it from your apps.</p>` : `<p class="muted">Getting ready…</p>`;
+    b.innerHTML = PROMPT ? `<button class="tb gold" id="instgo">Install</button>` : late || IOS ? `<p>${HOWTO}</p><p class="muted">Already installed? Open it from your apps.</p>${/Android/.test(UA) ? `<p class="muted">No menu ⋮ here? Then you are inside another app: open me in ${REALB}.</p>${waysOut()}<p class="muted" id="instsay" role="status"></p>` : ""}` : `<p class="muted">Getting ready…</p>`;
+    if ($("#instcopy")) insideWire(true);
     if (PROMPT) {
       $("#instgo").onclick = async () => {
         if (await install()) shut();
@@ -8803,9 +8804,12 @@ function installCard(stay) {
 }
 const REALB = IOS ? "Safari" : "Chrome", outLink = () => new URL("index.html", location.href).href.split("#")[0] + "#" + handover() + "install=1" + (AS ? "&as=" + AS : "");
 function insideBox() {
-  return `<p>You are inside another app, which can't install me. Open me in ${REALB}.</p><p class="ways">${IOS ? "" : `<a class="tb gold" id="instout" href="${esc(outLink().replace(/^https?:/, "intent:"))}#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;end">Open in Chrome</a>`}<button class="tb${IOS ? " gold" : ""}" id="instcopy">Copy the link</button></p>`;
+  return `<p>You are inside another app, which can't install me. Open me in ${REALB}.</p>${waysOut()}`;
 }
-function insideWire() {
+function waysOut() {
+  return `<p class="ways">${IOS ? "" : `<a class="tb gold" id="instout" href="${esc(outLink().replace(/^https?:/, "intent:"))}#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;end">Open in Chrome</a>`}<button class="tb${IOS ? " gold" : ""}" id="instcopy">Copy the link</button></p>`;
+}
+function insideWire(quiet) {
   const say = (t) => {
     const p = $("#instsay");
     if (p) p.textContent = t;
@@ -8835,7 +8839,7 @@ function insideWire() {
     }
     say(ok ? `Copied. Open ${REALB}, and paste it where you type an address.` : `This app doesn't let me copy. Look in its own menu for "Open in ${REALB}" or "Open in browser".`);
   };
-  ($("#instout") || $("#instcopy")).focus();
+  if (!quiet) ($("#instout") || $("#instcopy")).focus();
 }
 async function install() {
   if (!PROMPT) return false;
