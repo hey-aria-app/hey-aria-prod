@@ -12,21 +12,25 @@
   font-family: "Source Sans 3";
   src: url(../../fonts/SourceSans3-Regular.woff2);
   font-weight: 400;
+  font-display: block;
 }
 @font-face {
   font-family: "Source Sans 3";
   src: url(../../fonts/SourceSans3-Semibold.woff2);
   font-weight: 600;
+  font-display: block;
 }
 @font-face {
   font-family: "Source Sans 3";
   src: url(../../fonts/SourceSans3-Bold.woff2);
   font-weight: 700;
+  font-display: block;
 }
 @font-face {
   font-family: "Source Code Pro";
   src: url(../../fonts/SourceCodePro-Regular.woff2);
   font-weight: 400;
+  font-display: block;
 }
 :root {
   --main:#6F52C8;
@@ -819,6 +823,7 @@ window.RLab = (() => {
   const NOT_SAVED = "This isn't saved on this device yet. Connect to the internet, then press Try again.";
   const ENGINE_MB = 18, MINUTE = 6e4, HEARTS = 40;
   const saved = () => !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  const HERE = window.LAB ? "../../" : "";
   let moved = Date.now();
   const tick = () => {
     moved = Date.now();
@@ -876,11 +881,17 @@ window.RLab = (() => {
       }
     };
   }
-  const response = async (url) => new Response(await bytes(url));
+  const response = async (url) => {
+    const own2 = window.LAB && window.LAB.files[String(url).split("/").pop()];
+    return new Response(own2 || await bytes(url));
+  };
+  const shown = () => {
+    if (parent !== window) parent.postMessage({ aria: 1, type: "shown" }, location.origin);
+  };
   async function alive() {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15e3);
     try {
-      return (await fetch("../../version.json?time=1", { cache: "no-store", signal: stop.signal })).ok;
+      return (await fetch(HERE + "../../version.json?time=1", { cache: "no-store", signal: stop.signal })).ok;
     } catch (e) {
       return false;
     } finally {
@@ -889,7 +900,7 @@ window.RLab = (() => {
   }
   function watch(done, stuck) {
     let whole = true;
-    if (window.caches) caches.match(full("site/saved")).then((r) => {
+    if (window.caches) caches.match(full(HERE + "site/saved")).then((r) => {
       whole = !!r;
     }, () => {
     });
@@ -950,6 +961,7 @@ window.RLab = (() => {
       return;
     }
     if (!document.body) return;
+    shown();
     const b = document.createElement("div");
     b.id = "rlab-trouble";
     b.setAttribute("role", "alert");
@@ -979,7 +991,7 @@ window.RLab = (() => {
     const bits = [kind && kind[1], word("main") && "title: " + word("main"), word("xlab") && "x axis: " + word("xlab"), word("ylab") && "y axis: " + word("ylab")].filter(Boolean);
     return "Chart from " + from + (bits.length ? ": " + bits.join(", ") : "");
   }
-  return { full, bytes, engine, response, watch, trouble, bring, chart, tick };
+  return { full, bytes, engine, response, watch, trouble, bring, chart, tick, shown };
 })();
 </script>
 <script src="../../addpack.js"></script>
@@ -1804,6 +1816,7 @@ $("restart").onclick = async () => {
   busy = false;
   await startR();
 };
+document.fonts.ready.then(() => requestAnimationFrame(() => setTimeout(RLab.shown, 0)));
 await startR();
 </script>
 </body>

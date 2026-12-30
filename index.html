@@ -7,6 +7,9 @@
 document.write('<link rel="manifest" href="' + (window.ARIA_UAT ? "uat" : "manifest") + '.webmanifest">');
 </script>
 <link rel="icon" href="icons/icon-192.png">
+<link rel="preload" as="font" type="font/woff2" href="fonts/SourceSans3-Regular.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/SourceSans3-Semibold.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/SourceSans3-Bold.woff2" crossorigin>
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#6F52C8">
@@ -14,25 +17,25 @@ document.write('<link rel="manifest" href="' + (window.ARIA_UAT ? "uat" : "manif
 @font-face {
   font-family: "Source Sans 3";
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
   src: url(fonts/SourceSans3-Regular.woff2) format("woff2");
 }
 @font-face {
   font-family: "Source Sans 3";
   font-weight: 600;
-  font-display: swap;
+  font-display: block;
   src: url(fonts/SourceSans3-Semibold.woff2) format("woff2");
 }
 @font-face {
   font-family: "Source Sans 3";
   font-weight: 700;
-  font-display: swap;
+  font-display: block;
   src: url(fonts/SourceSans3-Bold.woff2) format("woff2");
 }
 @font-face {
   font-family: "Source Code Pro";
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
   src: url(fonts/SourceCodePro-Regular.woff2) format("woff2");
 }
 :root {
@@ -1071,8 +1074,16 @@ main.wide .crow {
   text-align: center;
   padding: 20px;
 }
-.tool .frame {
+.frame {
   position: relative;
+}
+.frame iframe.opening {
+  opacity: 0;
+}
+@media (max-width:480px) {
+  body:not(.framed):has(#boot) .top .brand {
+    visibility: hidden;
+  }
 }
 .samp {
   display: inline-block;
@@ -8185,10 +8196,18 @@ function frameView(sec, heading, url, more) {
   const f = sec.querySelector("iframe"), open = () => {
     if (!f.getAttribute("src")) f.src = url;
   };
+  if (!sec.classList.contains("tool")) opening(f, 1e4);
   f.addEventListener("load", (e) => {
     if (!f.getAttribute("src")) return;
     if (blank(e.target, url)) frameGone(sec, heading, url, more);
-    else tame(e.target);
+    else {
+      tame(e.target);
+      try {
+        const r = f.contentWindow.RLab;
+        if (r && !r.shown) opened(f);
+      } catch (x) {
+      }
+    }
   });
   if (USING) open();
   else {
@@ -8196,6 +8215,28 @@ function frameView(sec, heading, url, more) {
     setTimeout(open, 4e3);
   }
 }
+function opening(f, most) {
+  f.classList.add("opening");
+  setTimeout(() => {
+    if (!f.isConnected || !f.classList.contains("opening") || f.previousElementSibling && f.previousElementSibling.className === "toolwait") return;
+    const w = document.createElement("div");
+    w.className = "toolwait";
+    w.setAttribute("role", "status");
+    w.innerHTML = `<span class="spin" aria-hidden="true"></span><p>Opening…</p>`;
+    f.before(w);
+  }, 400);
+  if (most) f.addEventListener("load", () => setTimeout(() => opened(f), most), { once: true });
+}
+function opened(f) {
+  f.classList.remove("opening");
+  const w = f.previousElementSibling;
+  if (w && w.className === "toolwait") w.remove();
+}
+addEventListener("message", (e) => {
+  if (e.origin === location.origin && e.data && e.data.aria === 1 && e.data.type === "shown") {
+    for (const f of document.querySelectorAll("#labf iframe, #v-console iframe")) if (f.contentWindow === e.source) opened(f);
+  }
+});
 const blank = (f, url) => {
   if (new URL(url, location.href).origin !== location.origin) return false;
   try {
@@ -8514,24 +8555,18 @@ function toolWait(sec) {
     } catch (x) {
     }
   });
+  opening(f);
   setTimeout(() => {
-    if (!here()) return;
-    const w = document.createElement("div");
-    w.className = "toolwait";
-    w.setAttribute("role", "status");
-    w.innerHTML = `<span class="spin" aria-hidden="true"></span><p>Opening…</p>`;
-    f.before(w);
-    setTimeout(() => {
-      if (!here()) return;
-      w.innerHTML = `<p><b>${esc(toolOf(sec.id.slice(2)).name)}</b></p><p>This is taking long. Check your connection, then press Try again.</p><button class="tb fill">Try again</button>`;
-      w.querySelector("button").onclick = () => {
-        sec.dataset.url = "";
-        sec.innerHTML = "";
-        renderTool();
-        focusPage();
-      };
-    }, 19600);
-  }, 400);
+    const w = f.previousElementSibling;
+    if (!here() || !w || w.className !== "toolwait") return;
+    w.innerHTML = `<p><b>${esc(toolOf(sec.id.slice(2)).name)}</b></p><p>This is taking long. Check your connection, then press Try again.</p><button class="tb fill">Try again</button>`;
+    w.querySelector("button").onclick = () => {
+      sec.dataset.url = "";
+      sec.innerHTML = "";
+      renderTool();
+      focusPage();
+    };
+  }, 2e4);
 }
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(() => {
   const v = visualViewport;
@@ -8547,9 +8582,9 @@ addEventListener("message", (e) => {
   });
   if (!t) return;
   if (m.type === "ready") {
-    const f = $(`#v-${t.id} iframe`), w = $(`#v-${t.id} .toolwait`);
+    const f = $(`#v-${t.id} iframe`);
     f.dataset.ready = 1;
-    if (w) w.remove();
+    opened(f);
     const now = CAL && TODAY ? weekAt(TODAY) : null;
     let saved = "";
     try {
@@ -8747,7 +8782,7 @@ function creditsOwn() {
   }, a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
   return `<li><b>R inside this app</b>: ${a("https://github.com/r-wasm/webr", "webR")} (MIT) and ${a("https://www.r-project.org/Licenses/", "R")} (GPL). The source code of both is on webR's page.${off("console")}</li>` + ((PK.tools || []).some((t) => t.id === "python") ? `<li><b>Python inside this app</b>: ${a("https://www.python.org/psf/license/", "Python")} (PSF Licence), ${a("https://jupyterlite.readthedocs.io/", "JupyterLite")} (BSD) and ${a("https://pyodide.org/", "Pyodide")} (MPL 2.0), with NumPy and pandas (BSD), Matplotlib (its own licence, based on PSF) and others. ${a("tools/python/LICENCES.txt", "The full list")}${off("python")}</li>` : "") + `<li><b>Fonts</b>: Source Sans 3 and Source Code Pro (SIL Open Font Licence).</li><li><b>My voice</b>: Kokoro-82M (Apache 2.0).</li><li><b>Language model</b>: Qwen3-1.7B (Apache 2.0), run by wllama (MIT).${off("model")}</li><li><b>Reading PDFs and pictures</b>: pdf.js and Tesseract (Apache 2.0).</li>`;
 }
-const HOWTO = IOS ? "In Safari, press Share, then <b>Add to Home Screen</b>." : /Android/.test(UA) ? "Press Chrome's menu ⋮, then the line with <b>Install</b> or <b>Add to Home screen</b> in it." : /Firefox/.test(UA) ? "Open this page in Chrome, Edge or Safari to install it." : /Safari/.test(UA) && !/Chrome|Chromium|Edg/.test(UA) ? "Press <b>File › Add to Dock</b>." : "Press the install icon at the right end of the address bar.";
+const HOWTO = IOS ? "In Safari, press Share, then <b>Add to Home Screen</b>." : /Android/.test(UA) ? "Press your browser's menu (⋮ or ☰), then the line with <b>Install</b> or <b>Add to Home screen</b> in it." : /Firefox/.test(UA) ? "I work here too. To install me, open this page in Chrome, Edge or Safari." : /Safari/.test(UA) && !/Chrome|Chromium|Edg/.test(UA) ? "Press <b>File › Add to Dock</b>." : "Press the install icon at the right end of the address bar.";
 function installBtn() {
   $("#install").hidden = INSTALLED() || FRAMED;
 }
@@ -8755,7 +8790,7 @@ function installCard(stay) {
   if (INSTALLED() || FRAMED || $("#inst")) return;
   const d = document.createElement("div");
   d.id = "inst";
-  d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="instt"><h2 id="instt">Install ${esc(NAME)}</h2>${INSIDE ? insideBox() : `<div id="instb"></div>`}<p class="muted"${INSIDE ? ' id="instsay" role="status">' + (IOS ? "" : "If Chrome does not open, come back here and press Copy the link. ") + (COS().some((c) => c.file) ? "Keep your course file, and add it there." : "") : `>It then saves about ${Math.ceil(((((G.links || {}).offline || {}).bytes || 0) + (RT ? RT.bytes : 0) + (AV.want || (SPOKEN ? 95e6 : 5e6)) + 1e7) / 1e7) * 10} MB by itself${PHONE ? "" : ", and on a recent laptop 1.1 GB more"}: use Wi-Fi.${OWNSTORE && COS().some((c) => c.file) ? " The installed app starts empty: keep your course file, and add it there." : ""}`}</p><button class="mini" id="instx">Not now</button></div>`;
+  d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="instt"><h2 id="instt">Install ${esc(NAME)}</h2>${INSIDE ? insideBox() : `<div id="instb"></div>`}<p class="muted"${INSIDE ? ' id="instsay" role="status">' + (IOS ? "" : "If your browser does not open, come back here and press Copy the link. ") + (COS().some((c) => c.file) ? "Keep your course file, and add it there." : "") : `>It then saves about ${Math.ceil(((((G.links || {}).offline || {}).bytes || 0) + (RT ? RT.bytes : 0) + (AV.want || (SPOKEN ? 95e6 : 5e6)) + 1e7) / 1e7) * 10} MB by itself${PHONE ? "" : ", and on a recent laptop 1.1 GB more"}: use Wi-Fi.${OWNSTORE && COS().some((c) => c.file) ? " The installed app starts empty: keep your course file, and add it there." : ""}`}</p><button class="mini" id="instx">Not now</button></div>`;
   document.body.append(d);
   const was = document.activeElement, shut = () => {
     d.remove();
@@ -8789,7 +8824,7 @@ function installCard(stay) {
       b.innerHTML = `<p>${wayIn()}</p>`;
       return;
     }
-    b.innerHTML = PROMPT ? `<button class="tb gold" id="instgo">Install</button>` : late || IOS ? `<p>${HOWTO}</p><p class="muted">Already installed? Open it from your apps.</p>${/Android/.test(UA) ? `<p class="muted">No menu ⋮ here? Then you are inside another app: open me in ${REALB}.</p>${waysOut()}<p class="muted" id="instsay" role="status"></p>` : ""}` : `<p class="muted">Getting ready…</p>`;
+    b.innerHTML = PROMPT ? `<button class="tb gold" id="instgo">Install</button>` : late || IOS ? `<p>${HOWTO}</p><p class="muted">Already installed? Open it from your apps.</p>${/Android/.test(UA) ? `<p class="muted">No such menu here? Then you are inside another app: open me in ${REALB}.</p>${waysOut()}<p class="muted" id="instsay" role="status"></p>` : ""}` : `<p class="muted">Getting ready…</p>`;
     if ($("#instcopy")) insideWire(true);
     if (PROMPT) {
       $("#instgo").onclick = async () => {
@@ -8802,12 +8837,12 @@ function installCard(stay) {
   installCard.draw = draw;
   setTimeout(() => draw(true), 5e3);
 }
-const REALB = IOS ? "Safari" : "Chrome", outLink = () => new URL("index.html", location.href).href.split("#")[0] + "#" + handover() + "install=1" + (AS ? "&as=" + AS : "");
+const REALB = IOS ? "Safari" : "your browser", outLink = () => new URL("index.html", location.href).href.split("#")[0] + "#" + handover() + "install=1" + (AS ? "&as=" + AS : "");
 function insideBox() {
   return `<p>You are inside another app, which can't install me. Open me in ${REALB}.</p>${waysOut()}`;
 }
 function waysOut() {
-  return `<p class="ways">${IOS ? "" : `<a class="tb gold" id="instout" href="${esc(outLink().replace(/^https?:/, "intent:"))}#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;end">Open in Chrome</a>`}<button class="tb${IOS ? " gold" : ""}" id="instcopy">Copy the link</button></p>`;
+  return `<p class="ways">${IOS ? "" : `<a class="tb gold" id="instout" href="${esc(outLink().replace(/^https?:/, "intent:"))}#Intent;scheme=${location.protocol.slice(0, -1)};end">Open in your browser</a>`}<button class="tb${IOS ? " gold" : ""}" id="instcopy">Copy the link</button></p>`;
 }
 function insideWire(quiet) {
   const say = (t) => {
@@ -8837,7 +8872,7 @@ function insideWire(quiet) {
       x.remove();
       $("#instcopy").focus();
     }
-    say(ok ? `Copied. Open ${REALB}, and paste it where you type an address.` : `This app doesn't let me copy. Look in its own menu for "Open in ${REALB}" or "Open in browser".`);
+    say(ok ? `Copied. Open ${REALB}, and paste it where you type an address.` : `This app doesn't let me copy. Look in its own menu for ${IOS ? '"Open in Safari" or ' : ""}"Open in browser".`);
   };
   if (!quiet) ($("#instout") || $("#instcopy")).focus();
 }

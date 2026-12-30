@@ -11,7 +11,7 @@
   "editor",
   "labs",
   "labs_index.html",
-  "lab_make.js"
+  "lab_make.js", "lab.js", "labs.css"
  ],
  "what": "R itself, and the viewer for a course's R labs",
  "databases": [
