@@ -208,12 +208,13 @@ iframe {
 </style></head><body>
 <p id="note" role="status" style="margin:0">Python is starting. The first run takes about half a minute.</p>
 <p id="new" role="status" style="margin:0" hidden><span></span><button></button></p>
-<div id="pick" hidden><button id="nbs" aria-expanded="false" aria-controls="books" disabled>Notebooks</button><button id="add">Add a file</button><button id="pks" aria-expanded="false" aria-controls="packs">Packages ▾</button><input id="file" type="file" accept=".csv,.tsv,.txt,.json,.ipynb,text/csv,text/plain,text/tab-separated-values,application/json" hidden><div id="files" role="group" aria-label="Your files" hidden></div></div>
+<div id="pick" hidden><button id="nbs" aria-expanded="false" aria-controls="books" disabled>Notebooks</button><button id="add">Add a file</button><button id="pks" aria-expanded="false" aria-controls="packs">Packages ▾</button><input id="file" type="file" accept=".csv,.tsv,.txt,.json,.ipynb,.py,text/csv,text/plain,text/tab-separated-values,application/json" hidden><div id="files" role="group" aria-label="Your files" hidden></div></div>
 <div id="books" role="group" aria-label="Your notebooks" hidden></div>
 <div id="packs" role="group" aria-label="Packages" hidden></div>
 <p id="told" role="status" hidden></p>
 <script>
 const NB = /\.ipynb(\.(json|txt))?$/i;
+const PY = /\.py(\.txt)?$/i;
 const cleanName = (s) => [...s.normalize("NFC").replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "-")].slice(-80).join("").replace(/^[\s.]+/, "");
 const b64 = (y) => {
   let s = "";
@@ -366,6 +367,11 @@ print(${v}[:500])`;
 
 ${v} = json.load(${opened})
 print(str(${v})[:500])`;
+}
+function scriptNotebook(y) {
+  if (y.includes(0) && !/^utf-16/.test(lettersOf(y)[0])) return null;
+  const code = new TextDecoder(lettersOf(y)[1]).decode(y).replace(/\r\n?/g, "\n"), L = code.split(/^(?=# ?%%)/m).map((x) => x.replace(/^\n+|\s+$/g, "")).filter(Boolean);
+  return L.length ? cleanNotebook(new TextEncoder().encode(JSON.stringify({ nbformat: 4, cells: L.map((source) => ({ cell_type: "code", source })) }))) : null;
 }
 function cleanNotebook(y) {
   let nb;
@@ -891,8 +897,8 @@ if (others) others.onmessage = async (e) => {
   if (k) sync(k);
 };
 async function addNotebook(name, y) {
-  const nb = cleanNotebook(y);
-  if (!nb) return told(`${name} can't be opened: it isn't a notebook, or it is a very old one.`);
+  const py = PY.test(name), nb = py ? scriptNotebook(y) : cleanNotebook(y);
+  if (!nb) return told(`${name} can't be opened: it isn't ${py ? "a Python file" : "a notebook"}, or it is ${py ? "empty" : "a very old one"}.`);
   if (!READY) {
     told(`${name} opens as soon as Python has started.`);
     WAITS = true;
@@ -904,15 +910,15 @@ async function addNotebook(name, y) {
     if (!READY) return told(`Python hasn't started, so ${name} isn't added. Add it again when a notebook is open.`);
   }
   await keep();
-  const p = await free(name.replace(NB, "") || "Notebook");
+  const p = await free(name.replace(py ? PY : NB, "") || "Notebook");
   await files().save(p, { type: "notebook", format: "json", content: nb });
   show(p);
-  told("This notebook is now yours to change. Run its cells only if you trust the person who made it.");
+  told(`${py ? "Your Python file is open as a notebook, and the file itself stays as it is. Run it" : "This notebook is now yours to change. Run its cells"} only if you trust the person who made it.`);
 }
 async function addFile(x) {
   const name = cleanName(x.name);
   if (/\.(xlsx?|xlsm|ods|numbers)$/i.test(name)) return told("A spreadsheet can't be read here. In Excel, save the sheet as CSV (File, Save As), then add that file.");
-  if (!DATA.test(name) && !NB.test(name)) return told("This kind of file can't be used here. Add a data file (.csv, .tsv, .txt or .json) or a notebook (.ipynb).");
+  if (!DATA.test(name) && !NB.test(name) && !PY.test(name)) return told("This kind of file can't be used here. Add a data file (.csv, .tsv, .txt or .json), a notebook (.ipynb) or a Python file (.py).");
   if (x.size > MOST) return told(`${name} is too large (${Math.round(x.size / 1e6)} MB). A file can be up to ${MOST / 1e6} MB.`);
   if (!x.size) return told(`${name} is empty.`);
   let y;
@@ -921,7 +927,8 @@ async function addFile(x) {
   } catch (e) {
     return told(`${name} couldn't be opened. Is it still in the same place?`);
   }
-  if (NB.test(name)) return addNotebook(name, y);
+  if (PY.test(name) && isPage(y)) return told(`${name} is a web page, not a Python file. On the website, look for a link that downloads the file itself.`);
+  if (NB.test(name) || PY.test(name)) return addNotebook(name, y);
   if (y[0] === 80 && y[1] === 75 && y[2] === 3) return told(`${name} is a spreadsheet or a zip file with another ending. In Excel, save the sheet as CSV (File, Save As), then add that file.`);
   if (/\.(csv|tsv|txt)$/i.test(name) && isPage(y)) return told(`${name} is a web page, not a data file. On the website, look for a link that downloads the data as CSV.`);
   if (HAVE.has(name) && !confirm(`Replace "${name}"?`)) return;
