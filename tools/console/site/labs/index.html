@@ -26,7 +26,11 @@ if (typeof module !== "undefined") module.exports = labPage;
   if (!ask) return say("A lab opens inside Hey Aria.");
   try {
     const L = await ask(Number((/w=(\d+)/.exec(location.hash) || [])[1])); if (!L) return say("This lab isn't open yet.");
-    const r = await fetch("page.html"); if (!r.ok) throw new Error(r.status); const page = labPage(L, await r.text());
+    const r = await fetch("page.html"); if (!r.ok) throw new Error(r.status);
+    // The page runs Aria's own scripts and no other, whatever a lab's words or R's results put into it: each script of hers carries a number made for this one time
+    const n = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join(""), at = (p) => new URL(p, location.href).href;
+    const only = `script-src 'nonce-${n}' 'unsafe-eval' ${["libs/", "mathjax/", "../webr/", "worker.js"].map(at).join(" ")}; worker-src ${at("worker.js")} blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`;
+    const page = labPage(L, (await r.text()).replace(/<script(?=[\s>])/g, `<script nonce="${n}"`).replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${only}">`));
     window.LAB = {week: L.week, key: L.key, files: L.files};
     document.open(); document.write(page); document.close();
   } catch (e) { console.warn(e); say("This isn't saved on this device yet. Connect to the internet, then press Try again.", true); }

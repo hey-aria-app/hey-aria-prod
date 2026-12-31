@@ -858,6 +858,15 @@ window.RLab = (() => {
     }
   }
   let own = "";
+  const swap = (to) => {
+    const Plain = window.Worker;
+    window.Worker = class extends Plain {
+      constructor(u, o) {
+        super(/webr-worker\.js$/.test(u) ? to : u, o);
+      }
+    };
+  };
+  if (window.LAB) swap(full("worker.js"));
   async function engine(url, say) {
     if (own) return;
     try {
@@ -873,13 +882,8 @@ window.RLab = (() => {
       }
     });
     const here = JSON.stringify(URL.createObjectURL(new Blob([data], { type: "application/wasm" })));
-    own = URL.createObjectURL(new Blob([`{ const get = self.fetch; self.fetch = (u, o) => /R\\.wasm$/.test(u && u.url || u) ? get(${here}) : get(u, o); } importScripts(${JSON.stringify(full(url).replace("R.wasm", "webr-worker.js"))});`], { type: "text/javascript" }));
-    const Plain = window.Worker;
-    window.Worker = class extends Plain {
-      constructor(u, o) {
-        super(/webr-worker\.js$/.test(u) ? own : u, o);
-      }
-    };
+    own = URL.createObjectURL(new Blob([`{ const get = self.fetch; self.fetch = (u, o) => /R\\.wasm$/.test(u && u.url || u) ? get(${here}) : get(u, o); } importScripts(${window.LAB ? JSON.stringify(full("worker.js")) + ", " : ""}${JSON.stringify(full(url).replace("R.wasm", "webr-worker.js"))});`], { type: "text/javascript" }));
+    swap(own);
   }
   const response = async (url) => {
     const own2 = window.LAB && window.LAB.files[String(url).split("/").pop()];

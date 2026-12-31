@@ -255,17 +255,17 @@ async function look(j, zip, A) {
   return { e, s, key, O, G, uses, nolabs };
 }
 const LTAGS = new Set("a br code dd details div dl dt em h1 h2 h3 h4 header hr i img li ol p pre s section small span strong sub summary sup table tbody td tfoot th thead tr u ul".split(" ")), LATTRS = new Set("class id title type start colspan rowspan scope alt tabindex data-anchor-id href src open".split(" "));
-const LRUN = /eval_js|webr|:::?|[gs]etNamespace|asNamespace|\.(?:Call|External|Internal|Primitive)|dyn\.load|\b(?:eval|evalq|parse|get|get0|mget|do\.call|match\.fun|library|require|source|system2?|url|download\.file|socketConnection|Sys\.setenv|attachNamespace|loadNamespace)\s*\(/;
+const LRUN = /eval_js|webr|:::?|[gs]etNamespace|asNamespace|getFromNamespace|getAnywhere|getExportedValue|knit_|asis_output|shiny\.tag|\.(?:Call|External|Internal|Primitive)|dyn\.load|\b(?:eval|evalq|do\.call|match\.fun|str2lang|str2expression|get0|mget)\b|[(,=]\s*(?:get|parse|system2?)\s*[,)]|["'`](?:get|parse)["'`]|\b(?:parse|get|library|require|source|system2?|url|download\.file|socketConnection|Sys\.setenv|attachNamespace|loadNamespace)\s*\(/;
 function labFit(L) {
   fit(L, { "title!": "s", "toc!": ["?"], "html!": "s", "boxes!": [{ "attr!": { edit: "b", eval: "b", autorun: "b", echo: "b", output: "b", timelimit: "s" }, "code!": "s" }], "data!": [{ "name!": "s", "at!": "s" }] }, "a lab");
   odd(text(L.title, 200) && L.toc.length < 100 && L.toc.every((x) => Array.isArray(x) && x.length === 2 && x.every((y) => text(y, 300))) && L.boxes.length && L.boxes.length < 100 && L.data.every((d2) => /^[\w-][\w.-]{0,60}$/.test(d2.name)), "a lab's settings");
   odd(L.boxes.every((b) => b.code.length < 2e4 && !LRUN.test(b.code) && /^\d{0,5}$/.test(b.attr.timelimit || "")), "R code in a lab that goes beyond R");
-  const d = new DOMParser().parseFromString("<body>" + L.html, "text/html"), T = d.createTreeWalker(d, NodeFilter.SHOW_ALL);
-  odd(!d.head.childNodes.length, "a lab's page");
+  const d = new DOMParser().parseFromString(`<body>${L.html}<hr class="aria-end">`, "text/html"), T = d.createTreeWalker(d, NodeFilter.SHOW_ALL);
+  odd(!d.head.childNodes.length && !L.html.includes("aria-end") && d.querySelectorAll("hr.aria-end").length === 1, "a lab's page");
   for (let x = T.nextNode(); x; x = T.nextNode()) {
-    if (x.nodeType === 3 || x === d.documentElement || x === d.head || x === d.body && !x.attributes.length) continue;
-    odd(x.nodeType === 1 && LTAGS.has(x.localName), "a lab's page: " + x.nodeName);
-    for (const a of x.attributes) odd(LATTRS.has(a.name) && (a.name !== "href" || /^(#|https:\/\/)/.test(a.value)) && (a.name !== "src" || /^data:image\/(png|jpeg|gif|webp);base64,/.test(a.value)), "a lab's page: " + a.name);
+    if (x.nodeType === 3 || (x === d.documentElement || x === d.head || x === d.body) && !x.attributes.length) continue;
+    odd(x.nodeType === 1 && LTAGS.has(x.localName), `a lab's page: ${x.nodeName} ${x.attributes ? [...x.attributes].map((a) => a.name).join(" ") : ""}`);
+    for (const a of x.attributes) odd(!a.value.includes("[[box"), "a lab's page: a box inside a tag"), odd(LATTRS.has(a.name) && (a.name !== "href" || /^(#|https:\/\/)/.test(a.value)) && (a.name !== "src" || /^data:image\/(png|jpeg|gif|webp);base64,/.test(a.value)), "a lab's page: " + a.name);
   }
   odd([...L.html.matchAll(/\[\[box (\d+)\]\]/g)].map((m) => +m[1]).join() === L.boxes.map((_, i) => i + 1).join(), "a lab's boxes");
   return L;
@@ -307,7 +307,7 @@ export function news(was, now, today) {
       M.set(n > 1 ? k + " #" + n : k, w);
     }
     return M;
-  }, name = (w) => twice.has(base(w)) && w.title && w.title !== w.name ? `${w.name}, ${w.title}` : w.name || w.title || "A page", out = [], moved = [];
+  }, name = (w) => twice.has(base(w)) && w.title && w.title !== w.name ? `${w.name}, ${w.title}` : w.name || w.title || "A page", out = [], moved = [], told = /* @__PURE__ */ new Set();
   const A = map(was.weeks), B = map(now.weeks), pieces2 = (L) => {
     const F = /* @__PURE__ */ new Map(), T2 = [];
     const go = (x) => {
@@ -330,10 +330,11 @@ export function news(was, now, today) {
     if (Math.abs(at - at0) > 1e-4 && !(open && at0 <= today)) moved.push(open ? `${name(w)} is open now.` : at0 <= today ? `${name(w)} is closed again. It opens on ${inWords(at)}.` : `${name(w)} opens on ${inWords(at)}, not on ${inWords(at0)}.`);
     if (w.name && v.title !== w.title && w.title) out.push(`${name(w)} has a new title: ${w.title}.`);
     if (!open || at0 > today) continue;
-    const a2 = pieces2(was.pages.get(v.week)), b2 = pieces2(now.pages.get(w.week)), more = [...b2.F.keys()].filter((f) => !a2.F.has(f)), other = [...b2.F].filter(([f, n]) => a2.F.has(f) && a2.F.get(f) && n && a2.F.get(f) !== n).map((x) => x[0]);
+    const n0 = out.length, a2 = pieces2(was.pages.get(v.week)), b2 = pieces2(now.pages.get(w.week)), more = [...b2.F.keys()].filter((f) => !a2.F.has(f)), other = [...b2.F].filter(([f, n]) => a2.F.has(f) && a2.F.get(f) && n && a2.F.get(f) !== n).map((x) => x[0]);
     if (more.length) out.push(`${name(w)}: ${more.length > 1 ? "new files" : "a new file"}, ${more.join("; ")}.`);
     if (other.length) out.push(`${name(w)}: changed on the course site, ${other.join("; ")}.`);
     if (a2.t !== b2.t) out.push(`${name(w)}: its words changed.`);
+    if (out.length > n0) told.add(w.week);
   }
   const days = [], D0 = was.days || [], D1 = now.days || [], wd = (d) => inWords(atOf(d.date + "T" + (d.from || "00:00"), {})), num = (d) => atOf(d.date + "T00:00", {});
   for (const d of D1) {
@@ -359,8 +360,36 @@ export function news(was, now, today) {
     if (x && y && x !== y) work.push(`${n}: its words changed.`);
   }
   for (const n of a.keys()) if (!b.has(n)) work.push(`No longer an assignment: ${n}.`);
+  const and = (L) => L.length > 1 ? `${L.slice(0, -1).join(", ")} and ${L.at(-1)}` : L[0], few = (L) => {
+    const m = L.map((x) => /^(\w+) (\d+)$/.exec(x));
+    return L.length > 1 && m.every((x) => x && x[1] === m[0][1]) ? `${m[0][1]}s ${and(m.map((x) => x[2]))}` : and(L);
+  };
+  const no1 = (w) => w.name ? name(w) : `${now.unit || "Week"} ${w.week}`, labs = [], words = [];
+  for (const [k, w] of B) {
+    const v = A.get(k);
+    if (!v || w.kind === "tasks" || now.at(w.opens) > today || was.at(v.opens) > today) continue;
+    const [l0, l1] = [was.labs.get(v.week), now.labs.get(w.week)];
+    if (l0 && l1 && l0 !== l1) labs.push(no1(w));
+    else if (l1 && !l0) out.push(`New: the ${no1(w)} lab.`);
+    else if (l0 && !l1) out.push(`No longer here: the ${no1(w)} lab.`);
+    if (was.words.get(v.week) !== now.words.get(w.week) && l0 === l1 && !told.has(w.week)) words.push(no1(w));
+  }
+  if (labs.length) out.push(labs.length > 1 ? `The labs of ${few(labs)} changed.` : `The ${labs[0]} lab changed.`);
+  if (words.length) out.push(`Ask Aria knows the new words of ${few(words)}.`);
+  const src = [...now.always].filter(([k, t]) => was.always.get(k) !== t).map(([k]) => k), gone = [...was.always.keys()].filter((k) => !now.always.has(k));
+  if (was.rules !== now.rules) src.push("the course's rules");
+  if (src.length) out.push(`Ask Aria knows the new words of ${and(src)}.`);
+  if (gone.length) out.push(`No longer here: ${and(gone)}.`);
+  if (was.dates !== now.dates) work.push("The deadlines in the calendar changed.");
   return [...days, ...work, ...moved.length > 6 ? [`${moved.length} pages open on other days than before. Each one says when.`] : moved, ...out].map((x) => x.replace(/\s+/g, " ").slice(0, 300)).slice(0, 60);
 }
+const print1 = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
+const bySrc = (L) => {
+  const M = /* @__PURE__ */ new Map();
+  for (const x of L || []) M.set(x.src, (M.get(x.src) || "") + JSON.stringify(x));
+  return M;
+}, datesOf = (e) => JSON.stringify([e.deadlines, e.time || "", e.note || ""]);
+const labText = async (L, data) => JSON.stringify({ ...L, data: await Promise.all(L.data.map(async (d) => [d.name, await data(d.at)])) });
 async function changes(was, cal0, now, A) {
   const { store } = A, box = await caches.open(was.box), get = async (n) => {
     const r = await box.match(new URL(was.at + n, location.href).href);
@@ -369,12 +398,20 @@ async function changes(was, cal0, now, A) {
   }, keys = store.get(was.store + "keys", null) || {};
   let L = null;
   try {
-    const O = await (await get("open.json")).json(), pages = /* @__PURE__ */ new Map();
-    for (const w of O.weeks) if (w.page) {
-      const k = keys[String(w.week).padStart(2, "0")] || keys["00"] || keys["0"], raw = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - k.length % 4) % 4)), (c) => c.charCodeAt(0)), b = new Uint8Array(await (await get(w.page)).arrayBuffer());
-      pages.set(w.week, JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: new TextEncoder().encode("p" + String(w.week).padStart(2, "0")) }, await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]), b.slice(12)))));
+    const O = await (await get("open.json")).json(), G = await (await get("guide.json")).json(), pages = /* @__PURE__ */ new Map(), labs = /* @__PURE__ */ new Map(), words = /* @__PURE__ */ new Map(), data = /* @__PURE__ */ new Map(), dec = (b) => new TextDecoder().decode(b);
+    for (const w of O.weeks) {
+      const n = String(w.week).padStart(2, "0"), k = keys[String(w.week).padStart(2, "0")] || keys["00"] || keys["0"], raw = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - k.length % 4) % 4)), (c) => c.charCodeAt(0)), lock = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]), open1 = async (f, label) => {
+        const b = new Uint8Array(await (await get(f)).arrayBuffer());
+        return crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: new TextEncoder().encode(label) }, lock, b.slice(12));
+      };
+      if (w.page) pages.set(w.week, JSON.parse(dec(await open1(w.page, "p" + n))));
+      if (w.file) words.set(w.week, JSON.stringify(JSON.parse(dec(await open1(w.file, "w" + n)))));
+      if (w.lab) labs.set(w.week, await labText(JSON.parse(dec(await open1(w.lab, "lab" + n))), async (at) => {
+        if (!data.has(at)) data.set(at, await print1(await open1(at, "file")));
+        return data.get(at);
+      }));
     }
-    L = news({ weeks: O.weeks, pages, at: (t) => atOf(t, cal0), days: (cal0.own || {}).days }, { weeks: now.O.weeks, pages: now.PAGES, at: (t) => atOf(t, now.cal), days: (now.cal.own || {}).days }, A.now || 0);
+    L = news({ unit: O.unit, weeks: O.weeks, pages, labs, words, always: bySrc(O.always), rules: JSON.stringify(G), dates: datesOf(was), at: (t) => atOf(t, cal0), days: (cal0.own || {}).days }, { unit: now.O.unit, weeks: now.O.weeks, pages: now.PAGES, labs: now.LABS, words: now.WORDS, always: bySrc(now.O.always), rules: JSON.stringify(now.G), dates: datesOf(now.e), at: (t) => atOf(t, now.cal), days: (now.cal.own || {}).days }, A.now || 0);
   } catch (e) {
     console.warn(e);
   }
@@ -485,7 +522,7 @@ export async function openCourse(file, A, say = () => {
     };
     if (await read("open.json") === JSON.stringify(O) && await read("guide.json") === JSON.stringify(G) && (await c.keys()).length === names.filter((n) => n !== "icon.svg" && !n.startsWith("voice/")).length && (await Promise.all(names.map(async (n) => n === "icon.svg" || !!(n.startsWith("voice/") ? await v.match(vurl(n.slice(6))) : await c.match(url(n)))))).every(Boolean)) return { id, code: e.code, name: s.name || "", was: true, same: true, nolabs: false };
   }
-  const PAGES = /* @__PURE__ */ new Map();
+  const PAGES = /* @__PURE__ */ new Map(), LABS = /* @__PURE__ */ new Map(), WORDS = /* @__PURE__ */ new Map(), DATA = /* @__PURE__ */ new Map();
   const lock = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["decrypt"]), used = /* @__PURE__ */ new Set(["open.json", "guide.json", "icon.svg"]);
   let done = 0, spoken = 0;
   box = "aria-course-" + Date.now().toString(36);
@@ -540,19 +577,20 @@ export async function openCourse(file, A, say = () => {
       const L = labFit(JSON.parse(new TextDecoder().decode(await open1(at, "lab" + n))));
       for (const d of L.data) {
         odd(/^f[0-9a-f]{8}\.[0-9a-f]{10}\.bin$/.test(d.at), "a lab's data");
-        if (!used.has(d.at)) await open1(d.at, "file");
+        if (!DATA.has(d.at)) DATA.set(d.at, await print1(await open1(d.at, "file")));
       }
+      return L;
     };
     for (const w of O.weeks) {
       odd(whole(w.week, 1, 999) && w.kid === kid && (EXACT.test(w.opens || "") ? A.realDate(w.opens.slice(0, 10)) : (s.own ? /^$/ : /^(W\d\dR?)?$/).test(w.opens || "")) && (w.file || w.page || w.lab), "week " + w.week);
       const n = String(w.week).padStart(2, "0");
-      if (w.file) await list2(w.file, "w" + n);
+      if (w.file) WORDS.set(w.week, JSON.stringify(await list2(w.file, "w" + n)));
       if (w.page) {
         const L = await list2(w.page, "p" + n);
         PAGES.set(w.week, L);
         await files(L);
       }
-      if (w.lab) await lab(w.lab, n);
+      if (w.lab) LABS.set(w.week, await labText(await lab(w.lab, n), async (at) => DATA.get(at)));
     }
     const icon = drawing(new TextDecoder().decode(await take("icon.svg")));
     await put("open.json", JSON.stringify(O), "application/json");
@@ -582,7 +620,7 @@ export async function openCourse(file, A, say = () => {
     }
     odd(names.every((n) => used.has(n)), "files that no page names");
     if (A.dry) return { id, code: e.code, nolabs };
-    const keys = { "00": j.private.key }, fresh = was ? await changes(was, of1(was), { O, cal, PAGES }, A) : null, entry = { ...Object.fromEntries(ENTRY.filter((k) => e[k] !== void 0).map((k) => [k, e[k]])), id, of: e.id, file: true, ...O.course.lms ? { lms: O.course.lms } : {}, ...O.course.site ? { site: O.course.site } : {}, ...j.asof ? { asof: j.asof } : {}, ...j.made ? { made: j.made } : {}, at: home, store: `aria:${id}:`, box, uses, version: O.pack, sample: false, work: [], icon: "data:image/svg+xml," + encodeURIComponent(icon) };
+    const keys = { "00": j.private.key }, fresh = was ? await changes(was, of1(was), { O, G, e, cal, PAGES, LABS, WORDS }, A) : null, entry = { ...Object.fromEntries(ENTRY.filter((k) => e[k] !== void 0).map((k) => [k, e[k]])), id, of: e.id, file: true, ...O.course.lms ? { lms: O.course.lms } : {}, ...O.course.site ? { site: O.course.site } : {}, ...j.asof ? { asof: j.asof } : {}, ...j.made ? { made: j.made } : {}, at: home, store: `aria:${id}:`, box, uses, version: O.pack, sample: false, work: [], icon: "data:image/svg+xml," + encodeURIComponent(icon) };
     store.set("aria-added", added().some((x) => x.id === id) ? added().map((x) => x.id === id ? entry : x) : [...added(), entry]);
     if (!added().some((x) => x.box === box) || !(localStorage.getItem("aria-added") || "").includes(box)) stop("nosave");
     store.set(entry.store + "cal", cal);

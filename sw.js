@@ -71,7 +71,7 @@
     };
   }
 })();
-const CACHE = "aria-lab-917beece7f87";
+const CACHE = "aria-lab-be774e83f232";
 const FILES = ["./", "404.html", "add/add.js", "add/open.js", "add/read.js", "addpack.js", "apart.js", "aria/aria-blink.png", "aria/aria.png", "calendar.json", "fonts/SourceCodePro-Regular.woff2", "fonts/SourceSans3-Bold.woff2", "fonts/SourceSans3-It.woff2", "fonts/SourceSans3-Regular.woff2", "fonts/SourceSans3-Semibold.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/uat-192.png", "icons/uat-512.png", "index.html", "manifest.webmanifest", "model/model.js", "model/model.json", "own/guide.json", "own/open.json", "packs.js", "reader/reader.js", "reader/reader.json", "tools/console/LICENCES.txt", "tools/console/LICENSE-CodeMirror.txt", "tools/console/LICENSE-R.txt", "tools/console/LICENSE-webR.txt", "tools/console/icon.svg", "tools/console/index.html", "tools/console/site.json", "tools/console/tool.json", "tools/python/LICENCES.txt", "tools/python/icon.svg", "tools/python/index.html", "tools/python/site.json", "tools/python/start.py", "tools/python/tool.json", "uat.webmanifest"];
 const PREFIX = "aria-lab-";
 const OWN = /* @__PURE__ */ new Set(["", "share", "add", "addpack.js", "apart.js", "aria", "calendar.json", "fonts", "icons", "index.html", "manifest.webmanifest", "model", "own", "packs.js", "reader", "sw.js", "tools", "uat.webmanifest", "version.json", "voice"]);
@@ -88,14 +88,19 @@ self.addEventListener("activate", (e) => {
     await self.clients.claim();
   })());
 });
+const whole = async () => {
+  if (!await caches.has(CACHE)) return false;
+  const have = new Set((await (await caches.open(CACHE)).keys()).map((r) => r.url));
+  return FILES.every((f) => have.has(new URL(f, self.registration.scope).href));
+};
 self.addEventListener("message", (e) => {
-  if (e.data && e.data.aria === "ensure") e.waitUntil(caches.has(CACHE).then((ok) => ok || precache()));
+  if (e.data && e.data.aria === "ensure") e.waitUntil(whole().then((ok) => ok || precache()));
 });
 async function tool(req, id) {
-  const whole = new URL(`tools/${id}/site/saved`, self.registration.scope).href;
+  const whole2 = new URL(`tools/${id}/site/saved`, self.registration.scope).href;
   for (const k of await caches.keys()) if (k.startsWith("aria-tool-" + id + "-")) {
     const c = await caches.open(k);
-    if (!await c.match(whole)) continue;
+    if (!await c.match(whole2)) continue;
     const hit = await c.match(req.url, { ignoreSearch: true });
     if (!hit) break;
     if (req.method === "GET") return hit;

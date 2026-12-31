@@ -10,7 +10,7 @@
   "index",
   "editor",
   "labs",
-  "labs_index.html",
+  "labs_index.html", "labs_worker.js",
   "lab_make.js", "lab.js", "labs.css"
  ],
  "what": "R itself, and the viewer for a course's R labs",
